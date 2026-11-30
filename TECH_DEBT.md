@@ -86,35 +86,6 @@ was marked completed on 2026-11-03.
   override and its `TODO`. Restart Neovim in Rex and verify `:checkhealth snacks`,
   an image-file preview, and inline images before removing this entry.
 
-## Codex diff colors leaking in Rex
-
-**Status:** Local workaround confirmed on 2026-11-21; no confirmed upstream
-fix. Keep tracking because we want to use program-colored padding.
-
-Codex's red/green diff highlighting sometimes appears on unrelated content.
-A Rex report describes Codex colors changing after scrolling; two others
-describe tool-output backgrounds spreading beyond their intended blocks in Pi.
-These suggest a terminal rendering/state issue, but do not establish whether
-our symptom originates in Rex, its underlying terminal engine, or Codex.
-
-- Upstream: [Incorrect coloring behavior in Codex](https://discord.com/channels/1546797889009881158/1564380403790520320)
-  (2026-10-26).
-- Related: [Pi tool background color bleeds across entire terminal pane](https://discord.com/channels/1546797889009881158/1568083488488558632)
-  (2026-11-06), and [Terminal background colors bleed into the entire viewport](https://discord.com/channels/1546797889009881158/1565286750769647647)
-  (2026-10-29). These are similar symptoms in another application, not confirmed
-  duplicates of the Codex issue.
-- Workaround: In Rex on macOS, set **Settings > Interface > Padding >
-  [Fill with program colors](https://www.superlogical.com/rex/docs/reference/mac-settings#setting-padding-fill-with-program-colors)**
-  to **Off**. This stopped the bleed even though it affected content inside
-  the terminal, not just the margins.
-- Codex now owns scrollback via `tui.alternate_screen = "always"` in
-  `modules/codex.nix`. This is not a confirmed fix for the color bleed.
-- Revisit these reports and Rex/Codex release notes for a confirmed fix.
-  Turn **Fill with program colors** back on and verify diff colors stay
-  confined to the correct lines while generating, scrolling, and resizing
-  before removing this entry. Also retest with terminal-owned scrollback
-  (`tui.alternate_screen = "never"`), where the issue was observed.
-
 ## Rex scrollback restoration and agent resumption
 
 **Status:** Rex shipped OSC 7577 program resume in Server `0.1.0-preview.25`
