@@ -142,14 +142,14 @@ local function updateMiniWithGit(buf_id, cwd, gitStatus)
     end
 
     api.nvim_buf_clear_namespace(buf_id, ns, 0, -1)
-    local nlines = api.nvim_buf_line_count(buf_id)
     local escapedCwd = vim.pesc(vim.fs.normalize(cwd))
-    local lines = api.nvim_buf_get_lines(buf_id, 0, nlines, false)
+    local lines = api.nvim_buf_get_lines(buf_id, 0, -1, false)
     local statusMapByPath = gitStatus.statusMap or {}
     local untrackedDirs = gitStatus.untrackedDirs or {}
     local directoryStates = gitStatus.directoryStates or {}
 
-    for i = 1, nlines do
+    local rows, hasStatus = {}, false
+    for i, line in ipairs(lines) do
       local entry = MiniFiles.get_fs_entry(buf_id, i)
       if not entry then
         break
@@ -171,35 +171,50 @@ local function updateMiniWithGit(buf_id, cwd, gitStatus)
         end
       end
 
-      local line = lines[i]
       local _, prefixStart = line:find("^/%d+/")
       local _, nameStart = line:find("^/%d+/.-/")
       if prefixStart and nameStart then
-        local nameHighlight = status and filenameHighlight(status, directoryStates[relativePath])
-          or "MiniFilesGitNormal"
-        local first, second = (status or "  "):sub(1, 1), (status or "  "):sub(2, 2)
-        local firstHighlight = first == " " and nameHighlight or "MiniFilesGitStaged"
-        local secondHighlight = second == " " and nameHighlight or "MiniFilesGitUnstaged"
-        if status == "??" then
-          firstHighlight = "MiniFilesGitUnstaged"
-        elseif status == "!!" then
-          firstHighlight, secondHighlight = "MiniFilesGitIgnored", "MiniFilesGitIgnored"
-        end
-        api.nvim_buf_set_extmark(buf_id, ns, i - 1, prefixStart, {
-          virt_text = { { first, firstHighlight }, { second, secondHighlight }, { " ", nameHighlight } },
-          virt_text_pos = "inline",
-          hl_mode = "replace",
+        hasStatus = hasStatus or status ~= nil
+        rows[#rows + 1] = {
+          index = i - 1,
+          prefixStart = prefixStart,
+          nameStart = nameStart,
+          endCol = #line,
+          status = status,
+          directoryState = directoryStates[relativePath],
+        }
+      end
+    end
+    if not hasStatus then
+      return
+    end
+
+    for _, row in ipairs(rows) do
+      local status = row.status
+      local nameHighlight = status and filenameHighlight(status, row.directoryState) or "MiniFilesGitNormal"
+      local code = status or "  "
+      local first, second = code:sub(1, 1), code:sub(2, 2)
+      local firstHighlight = first == " " and nameHighlight or "MiniFilesGitStaged"
+      local secondHighlight = second == " " and nameHighlight or "MiniFilesGitUnstaged"
+      if status == "??" then
+        firstHighlight = "MiniFilesGitUnstaged"
+      elseif status == "!!" then
+        firstHighlight, secondHighlight = "MiniFilesGitIgnored", "MiniFilesGitIgnored"
+      end
+      api.nvim_buf_set_extmark(buf_id, ns, row.index, row.prefixStart, {
+        virt_text = { { first, firstHighlight }, { second, secondHighlight }, { " ", nameHighlight } },
+        virt_text_pos = "inline",
+        hl_mode = "replace",
+        right_gravity = false,
+      })
+
+      if status then
+        api.nvim_buf_set_extmark(buf_id, ns, row.index, row.nameStart, {
+          end_col = row.endCol,
+          hl_group = nameHighlight,
+          priority = 4097,
           right_gravity = false,
         })
-
-        if status then
-          api.nvim_buf_set_extmark(buf_id, ns, i - 1, nameStart, {
-            end_col = #line,
-            hl_group = nameHighlight,
-            priority = 4097,
-            right_gravity = false,
-          })
-        end
       end
     end
   end)

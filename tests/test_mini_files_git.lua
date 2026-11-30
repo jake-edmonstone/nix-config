@@ -59,7 +59,7 @@ local function refresh(buffer, output)
   event("MiniFilesBufferUpdate", buffer)
   respond(requests[#requests], output)
   waitFor(function()
-    return decorations(buffer, "clean.txt").status ~= nil
+    return decorations(buffer, "staged.txt").status ~= nil
   end)
 end
 
@@ -138,7 +138,7 @@ local ok, err = xpcall(function()
   equal(#requests, 1)
   respond(requests[1], output)
   waitFor(function()
-    return decorations(buffer, "clean.txt").status ~= nil
+    return decorations(buffer, "staged.txt").status ~= nil
   end)
   equal(api.nvim_buf_get_lines(buffer, 0, -1, false), before)
 
@@ -214,10 +214,10 @@ local ok, err = xpcall(function()
     for column = 1, vim.o.columns do
       table.insert(screen, vim.fn.screenstring(position.row, column))
     end
-    local expected = ({ ["clean.txt"] = "  ", ["staged.txt"] = "M ", ["unstaged.txt"] = " M", ["mixed.txt"] = "MM" })[name]
+    local expected = ({ ["clean.txt"] = "   ", ["staged.txt"] = "M  ", ["unstaged.txt"] = " M ", ["mixed.txt"] = "MM " })[name]
     local icon = assert(text:match("^/%d+/(.-)/"))
     local statusColumn =
-      assert(table.concat(screen):find(expected .. " " .. icon .. name, 1, true), table.concat(screen))
+      assert(table.concat(screen):find(expected .. icon .. name, 1, true), table.concat(screen))
     statusColumn = vim.fn.strchars(table.concat(screen):sub(1, statusColumn - 1)) + 1
     for offset = 0, 1 do
       if expected:sub(offset + 1, offset + 1) == "M" then
@@ -233,6 +233,19 @@ local ok, err = xpcall(function()
     assert(column > 0)
   end
   api.nvim_buf_clear_namespace(buffer, referenceNs, 0, -1)
+
+  local cleanText = before[cleanRow]
+  local _, cleanNameStart = cleanText:find("^/%d+/.-/")
+  for _, statusOutput in ipairs({ "", " M elsewhere/not-displayed.txt\0" }) do
+    event("MiniFilesExplorerClose", buffer)
+    event("MiniFilesBufferUpdate", buffer)
+    respond(requests[#requests], statusOutput)
+    equal(api.nvim_buf_get_extmarks(buffer, ns, 0, -1, {}), {})
+    vim.cmd.redraw()
+    equal(vim.fn.screenpos(api.nvim_get_current_win(), cleanRow, cleanNameStart + 1).col, filenameColumns[1] - 3)
+  end
+  refresh(buffer, output)
+  equal(decorations(buffer, "clean.txt").status.virt_text, clean.status.virt_text)
 
   local count = #requests
   event("MiniFilesBufferUpdate", buffer)
