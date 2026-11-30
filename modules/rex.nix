@@ -53,8 +53,15 @@ in
     "Workspace.paneDensity" = "compact";
     "Workspace.inactivePaneFadeMode" = "both";
     "Workspace.usesStandardInactiveWindowPaneStyles" = true;
-    # Rex forces headers on when its sidebar is hidden; floats may ignore this.
-    "Workspace.showsPaneHeaders" = false;
+    "Workspace.paneHeaderVisibility" = "onHover";
+    "Workspace.tabStyle" = "horizontal";
+    "Workspace.tabBarEdge" = "top";
+    "Workspace.toolbarBehavior" = "alwaysShow";
+    "Workspace.sidebarShowsNavigation" = true;
+    "Workspace.hiddenChromeButtons" = [
+      "activity"
+      "commandPalette"
+    ];
     "Workspace.shellIconTheme" = "themed";
     "Workspace.tabIconCount" = 3;
     "Workspace.tabIconTintMode" = "off";
@@ -68,6 +75,7 @@ in
     "Workspace.terminalCopyOnSelect" = true;
     "Workspace.terminalSelectionRoundedCorners" = true;
     "Workspace.terminalSmoothScrolling" = true;
+    "Workspace.terminalPaddingColor" = "extend";
     "Workspace.cursorShadersEnabled" = true;
     "Workspace.cursorShader" = "warp";
   };

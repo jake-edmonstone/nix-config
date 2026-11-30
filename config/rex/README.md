@@ -24,8 +24,11 @@ after changing their colors. Importing creates app-owned custom themes, so it
 is deliberately not repeated automatically on every activation.
 
 Appearance defaults currently cover the UI-selected blendTheme material,
-compact panes, hidden pane headers, Maple Mono NF at 18pt, 8% additional cell height,
+compact panes, pane headers on hover, Maple Mono NF at 18pt, 8% additional cell height,
 application-controlled cursor shape and the experimental Warp trail.
+The toolbar is always visible above the panes, with Back and Forward arrows
+enabled and the Activity and Command Palette buttons hidden. Terminal padding
+can match program colors.
 They also preserve copy-on-selection, rounded selections, smooth scrolling,
 pane glass disabled, inactive-pane fading (`both`), standard inactive-window
 pane styles, themed shell icons, up to three tab icons without tinting, tabs
@@ -39,7 +42,6 @@ Power Mode, or causes sustained idle CPU use.
 Set these remaining UI preferences manually (their stored enum values have
 not been verified, so Nix does not guess them):
 
-- Interface > Tabs: Above.
 - Terminal > Keyboard: Option sends Alt.
 - Terminal > Cursor: Normal blink speed; do not force cursor style.
 - Interface > Pane Padding: small vertical padding, approximately 3 points.
@@ -48,9 +50,8 @@ not been verified, so Nix does not guess them):
 Opacity/blur, hidden titlebar, and Maple Mono's cv01 feature are not claimed
 to match Ghostty. Truecolor application output is not remapped.
 
-Rex forces pane headers on when the sidebar is hidden; floating panes may
-also ignore the setting. Keep the sidebar visible for headerless regular
-panes. Compact styling reduces spacing, but does not remove the outer frame.
+Pane header visibility can vary with layout and floating panes. Compact styling
+reduces spacing, but does not remove the outer frame.
 See the [pane-header discussion](https://discord.com/channels/1546797889009881158/1565199822636716163).
 
 ## Navigation
