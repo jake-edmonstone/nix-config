@@ -8,6 +8,22 @@
 let
   home = config.home.homeDirectory;
   theme = import ../theme.nix;
+  typstDocs = pkgs.buildNpmPackage {
+    pname = "typst-docs-mcp";
+    version = "0.1.0";
+    src = pkgs.fetchgit {
+      url = "https://forge.dikka.dev/lab/typst-agent-toolkit.git";
+      rev = "0e218cfc80486c51ebb6fce53ef59f69440e4679";
+      hash = "sha256-ml74QZiVHmLknYaXHWlVXNSMYXbcRPTD9dQYmyXvVD8=";
+    };
+    npmDepsHash = "sha256-2xQxlbuw2fY9fwvTka5lPEsqLrXfT2C1RUOcd03eKrg=";
+    # TODO: drop this once Codex supports MCP 2026-07-28; see TECH_DEBT.md.
+    postPatch = ''
+      substituteInPlace src/typst-docs-mcp.ts \
+        --replace-fail 'legacy: "reject"' 'legacy: "serve"'
+    '';
+    meta.mainProgram = "typst-docs-mcp";
+  };
   chromeTheme = palette: {
     accent = palette.pink;
     contrast = 60;
@@ -34,6 +50,9 @@ in
     };
     servers.superlogical = {
       url = "https://www.superlogical.com/rex/community-mcp";
+    };
+    servers.typst = {
+      command = lib.getExe typstDocs;
     };
   };
 

@@ -3,6 +3,21 @@
 Temporary workarounds and blocked updates in this configuration. Keep the
 corresponding `TODO` comments in the code until each item is resolved.
 
+## Typst docs MCP protocol compatibility
+
+**Status:** Compatibility patch verified on 2026-12-01 with Codex CLI 0.172.0.
+
+Codex initializes stdio MCP with protocol `2025-06-18`. The
+[Typst Agent Toolkit server](https://forge.dikka.dev/lab/typst-agent-toolkit/src/commit/0e218cfc80486c51ebb6fce53ef59f69440e4679/src/typst-docs-mcp.ts)
+defaults to accepting only `2026-07-28`, so Codex cannot discover its tools
+without compatibility mode.
+
+- Temporary code: the `typstDocs.postPatch` in `modules/codex.nix` changes
+  `legacy: "reject"` to the SDK's supported `legacy: "serve"`.
+- Once Codex supports `2026-07-28`, test the unpatched server with the
+  configured Codex build. Verify it discovers `typst_docs` and returns an
+  official Typst reference for a test query, then remove the patch and entry.
+
 ## Sioyek macOS packaging
 
 **Status:** Local workaround verified on macOS 27.0.1 on 2026-10-04; waiting
