@@ -1,7 +1,7 @@
 { config, ... }:
 
 {
-  # Mutable symlink so edits to init.lua take effect without a rebuild
-  home.file.".hammerspoon".source =
-    config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/nix-config/config/hammerspoon";
+  # Keep live config edits independent of a rebuild.
+  xdg.configFile."Hammerspoon2/init.js".source =
+    config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/nix-config/config/hammerspoon/init.js";
 }

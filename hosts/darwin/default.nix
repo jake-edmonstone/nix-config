@@ -211,6 +211,7 @@ in
 
   homebrew = {
     enable = true;
+    taps = [ "hammerspoon/tap" ];
     onActivation = {
       autoUpdate = false;
       upgrade = false;
@@ -222,7 +223,7 @@ in
       "discord"
       # "docker-desktop"
       "google-chrome"
-      "hammerspoon"
+      "hammerspoon/tap/hammerspoon2"
       "helium-browser"
       "keyboardcleantool"
       "microsoft-outlook"
