@@ -49,6 +49,11 @@ in
     # Captured from Rex's saved UI preferences; do not include runtime state.
     "rex.agents.names-sessions" = false;
     "Workspace.interfaceStyle" = "blendTheme";
+    "Workspace.experiments.isAdvancedAppearanceEnabled" = true;
+    "Workspace.usesAdvancedCustomization" = true;
+    # Approximate Ghostty's 90% opacity and default blur.
+    "Workspace.windowTransparencyPercent" = 10;
+    "Workspace.windowBlurPercent" = 20;
     "Workspace.usesPaneGlass" = false;
     "Workspace.paneDensity" = "compact";
     "Workspace.inactivePaneFadeMode" = "both";

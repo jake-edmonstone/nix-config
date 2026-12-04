@@ -47,8 +47,10 @@ not been verified, so Nix does not guess them):
 - Interface > Pane Padding: small vertical padding, approximately 3 points.
 - Choose the same light/dark appearance as theme.nix.
 
-Opacity/blur, hidden titlebar, and Maple Mono's cv01 feature are not claimed
-to match Ghostty. Truecolor application output is not remapped.
+Advanced appearance sets 10% window transparency and 20% blur as a starting
+point for matching Ghostty's old 90% opacity and default blur. The apps
+use different blur scales. The hidden titlebar and Maple Mono's cv01 feature
+are not replicated. Truecolor application output is not remapped.
 
 Pane header visibility can vary with layout and floating panes. Compact styling
 reduces spacing, but does not remove the outer frame.

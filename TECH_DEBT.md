@@ -3,37 +3,22 @@
 Temporary workarounds and blocked updates in this configuration. Keep the
 corresponding `TODO` comments in the code until each item is resolved.
 
-## Typst docs MCP protocol compatibility
-
-**Status:** Compatibility patch verified on 2026-12-01 with Codex CLI 0.172.0.
-
-Codex initializes stdio MCP with protocol `2025-06-18`. The
-[Typst Agent Toolkit server](https://forge.dikka.dev/lab/typst-agent-toolkit/src/commit/0e218cfc80486c51ebb6fce53ef59f69440e4679/src/typst-docs-mcp.ts)
-defaults to accepting only `2026-07-28`, so Codex cannot discover its tools
-without compatibility mode.
-
-- Temporary code: the `typstDocs.postPatch` in `modules/codex.nix` changes
-  `legacy: "reject"` to the SDK's supported `legacy: "serve"`.
-- Once Codex supports `2026-07-28`, test the unpatched server with the
-  configured Codex build. Verify it discovers `typst_docs` and returns an
-  official Typst reference for a test query, then remove the patch and entry.
-
 ## Sioyek macOS packaging
 
 **Status:** Local workaround verified on macOS 27.0.1 on 2026-10-04; waiting
 for nixpkgs packaging fixes.
 
-The installed `2.0.0-unstable-2026-08-18` package puts shaders, default configs,
-and the tutorial in `Contents/MacOS`, but its source reads them from
-`Contents/Resources`. Missing shaders leave PDF pages blank. The current nixpkgs
-[package recipe](https://github.com/NixOS/nixpkgs/blob/master/pkgs/by-name/si/sioyek/package.nix)
-still uses the old location.
+Checked on 2026-12-03: the locked stock package,
+`2.0.0-unstable-2026-11-04`, still installs shaders, default configs, and the
+tutorial in `Contents/MacOS`, but Sioyek reads them from `Contents/Resources`.
+Missing shaders leave PDF pages blank. The stock package still enables Qt
+wrapping.
 
 Upstream fix: [nixpkgs#566097: install Darwin resources into Contents/Resources](https://github.com/NixOS/nixpkgs/pull/566097).
-This PR fixes the blank pages, but does not change executable wrapping. Once it
-lands in the locked nixpkgs revision, remove the resource-moving step; retain
-the unwrapped executable and `qt.conf` workaround until the PID/hiding issue is
-also resolved.
+This PR is still open. It addresses the blank pages, but does not change
+executable wrapping. Once it lands in the locked nixpkgs revision, remove the
+resource-moving step. Retain the unwrapped executable and `qt.conf` workaround
+until the PID/hiding issue is also resolved.
 
 The copied app's Qt executable wrapper also leaves AppKit reporting its PID as
 `-1`, so Hammerspoon cannot manage it normally. A temporary copy with the native
@@ -60,8 +45,11 @@ native multicursors (the `Q` workflow and `nvim.multicursor` namespace used by
 the Ctrl-L clearing binding). Both features must be available before leaving
 nightly, including when evaluating Neovim 0.13 as a replacement.
 
-As of 2026-09-07, nixpkgs unstable packages Neovim 0.12.5. Its release branch
-does not contain the watcher commit, so the nightly override is still required.
+As of 2026-12-03, the locked nixpkgs package and unstable package index both
+report Neovim 0.12.6. Upstream stable is
+[0.12.7](https://github.com/neovim/neovim/releases/tag/v0.12.7); the
+[0.13 release is still pending](https://github.com/neovim/neovim/issues/41449).
+The 0.12 line does not meet the requirements above.
 
 - Upstream: [neovim/neovim#37971](https://github.com/neovim/neovim/pull/37971)
 - Temporary code:
@@ -103,10 +91,10 @@ was marked completed on 2026-11-03.
 
 ## Rex scrollback restoration and agent resumption
 
-**Status:** Rex shipped OSC 7577 program resume in Server `0.1.0-preview.25`
-on 2026-11-25, bundled with macOS `0.1.0-preview.35`. Waiting for Codex to
-support the protocol and, separately, for Rex to restore scrollback after a
-server restart.
+**Status:** Rechecked on 2026-12-03. Rex's Server 1.0 release notes still say
+scrollback is not restored, and Codex does not report an OSC 7577 resume
+command. Rex first shipped OSC 7577 program resume in Server
+`0.1.0-preview.25` on 2026-11-25, bundled with macOS `0.1.0-preview.35`.
 
 Rex already restores sessions, tabs, splits, names, IDs, and working directories
 after a server restart, as shipped in
@@ -121,6 +109,10 @@ or recover arbitrary interrupted computation.
 - Codex resumption: Rex supports the [OSC 7577 Program Resume Protocol](https://www.superlogical.com/rex/docs/build/program-resume)
   and ships a Codex trust rule, but Codex does not yet report a resume command.
   Claude Code already resumes via its Rex hook. See [Rex Session Restore](https://www.superlogical.com/rex/docs/features/session-restore).
+  Rex 1.0 also supports detection-based resume rules for programs that don't
+  report a command. A generic relaunch such as `codex resume --last` cannot
+  guarantee each pane reopens its own conversation, so it does not resolve
+  this entry.
 - Related: [Layout restore discussion](https://discord.com/channels/1546797889009881158/1565463064038604908)
   includes community proposals for live server upgrades that preserve terminal
   connections and running processes. This is distinct from restoring after a
@@ -138,6 +130,10 @@ or recover arbitrary interrupted computation.
 
 **Status:** Local OSC 7577 bridge pending native support in
 [neovim/neovim#42995](https://github.com/neovim/neovim/issues/42995).
+
+The issue discussion points to work after 0.13, not a release commitment.
+The related [terminal-state PR](https://github.com/neovim/neovim/pull/41399)
+does not replace the local OSC 7577 bridge.
 
 `config/nvim/lua/config/rex_resume.lua` writes private, per-instance layout
 snapshots under Neovim's state directory and reports `nvim -S <snapshot>`.
@@ -175,8 +171,9 @@ protocol is not a general-purpose replacement for a configurable status bar.
 
 ## Rex Back and Forward toggle missing with top tabs
 
-**Status:** Reproduced on macOS on 2026-11-24. The toggle is missing when
-the toolbar layout is Above, but the buttons work in that layout once enabled.
+**Status:** Still reproducible on Rex 1.0.1 on 2026-12-03. With the toolbar
+layout set to Above, the enabled arrows are visible, but the toggle is absent
+from Interface, Customize tabs, and Settings search.
 
 - Workaround: In **Settings > Interface**, switch the toolbar layout to a
   sidebar, enable **Show Back and Forward buttons**, then switch back to

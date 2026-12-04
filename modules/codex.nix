@@ -17,11 +17,6 @@ let
       hash = "sha256-ml74QZiVHmLknYaXHWlVXNSMYXbcRPTD9dQYmyXvVD8=";
     };
     npmDepsHash = "sha256-2xQxlbuw2fY9fwvTka5lPEsqLrXfT2C1RUOcd03eKrg=";
-    # TODO: drop this once Codex supports MCP 2026-07-28; see TECH_DEBT.md.
-    postPatch = ''
-      substituteInPlace src/typst-docs-mcp.ts \
-        --replace-fail 'legacy: "reject"' 'legacy: "serve"'
-    '';
     meta.mainProgram = "typst-docs-mcp";
   };
   chromeTheme = palette: {
@@ -53,6 +48,7 @@ in
     };
     servers.typst = {
       command = lib.getExe typstDocs;
+      env.CODEX_MCP_PROTOCOL_VERSION = "2026-07-28";
     };
   };
 
@@ -83,6 +79,9 @@ in
       sandbox_mode = "workspace-write";
       approval_policy = "on-request";
       approvals_reviewer = "user";
+
+      # Typst's stdio server requires the newer protocol.
+      features.mcp_2026_07_28 = true;
 
       tui = {
         alternate_screen = "always";
