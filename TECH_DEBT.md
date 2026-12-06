@@ -142,6 +142,22 @@ or recover arbitrary interrupted computation.
   Do not test by stopping the server while unrelated work is running. Resolve
   each missing capability independently; remove this entry when both work.
 
+## Rex Tailscale startup notification
+
+**Status:** Saw the "Tailscale stopped" notification on Rex build 2308 after
+moving to the Homebrew snapshot cask. The detail said the Rex server was not
+ready for the operation.
+
+- Upstream: [matching startup and session-restore report](https://discord.com/channels/1546797889009881158/1565463698582274128)
+  is active. Reporters saw the warning while the server was starting, even
+  though Rex's built-in Tailscale came up afterward. The same timing is
+  plausible locally but was not confirmed in the logs. The alert does not
+  establish that the standalone Tailscale app stopped.
+- No workaround is configured. After a Rex update, check on the next natural
+  cold start or session restore that the false alert no longer appears and
+  that any configured Tailscale connections still work. Do not stop a live
+  server just to test this. Remove the entry once verified.
+
 ## Local Neovim resume in Rex
 
 **Status:** Local OSC 7577 bridge pending native support in

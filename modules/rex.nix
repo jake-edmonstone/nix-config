@@ -1,7 +1,4 @@
-{
-  config,
-  ...
-}:
+{ ... }:
 
 let
   theme = import ../theme.nix;
@@ -31,10 +28,6 @@ let
   '';
 in
 {
-  # Keep the beta and its server under the official app's updater.
-  home.file.".local/bin/rex".source =
-    config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex";
-
   xdg.configFile."rex/init.lua".source = ../config/rex/init.lua;
   xdg.configFile."rex/themes/Dracula".text = themeFile theme.palettes.dark;
   xdg.configFile."rex/themes/Catppuccin Latte".text = themeFile theme.palettes.light;

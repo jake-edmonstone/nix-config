@@ -233,6 +233,7 @@ in
       # "nordvpn"
       # "notion"
       # "obsidian"
+      "rex-app@snapshot"
       "spotify"
       # "tor-browser"
       # "utm"
