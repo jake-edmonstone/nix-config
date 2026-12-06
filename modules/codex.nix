@@ -61,6 +61,7 @@ in
 
     context = ''
       Use `trash` for filesystem deletions so files remain recoverable. Never use `rm` or `unlink`.
+      When launching Neovim from Codex, set `NVIM_LOG_FILE` to a writable file under `/tmp` in the command (for example, `NVIM_LOG_FILE=/tmp/nvim-codex.log nvim`). Do this even for `--clean` and `--headless` runs so Neovim does not create `nvim.log` in the working directory.
     '';
 
     rules.delete-safely = ''
