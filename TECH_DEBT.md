@@ -3,6 +3,22 @@
 Temporary workarounds and blocked updates in this configuration. Keep the
 corresponding `TODO` comments in the code until each item is resolved.
 
+## Typst docs MCP protocol stability
+
+**Status:** Rechecked on 2026-12-05 with Codex CLI 0.174.0. The unpatched
+server's `typst_docs` tool returned the official
+[Heading reference](https://typst.app/docs/reference/model/heading/), but
+[the protocol flag is still under development](https://github.com/openai/codex/blob/rust-v0.174.0/codex-rs/features/src/lib.rs#L1850)
+and triggers a startup warning.
+
+- `modules/codex.nix` enables `features.mcp_2026_07_28` and sets
+  `CODEX_MCP_PROTOCOL_VERSION=2026-07-28` on the Typst server entry. See the
+  [upstream conformance test](https://github.com/openai/codex/blob/rust-v0.173.0/scripts/mcp_conformance/run_codex_compliance.py).
+- Once the configured Codex version supports this protocol as stable, test
+  discovery and an official docs lookup again. Remove the opt-in settings only
+  if no longer required, then drop this entry once Typst works without the
+  startup warning. Do not suppress warnings globally.
+
 ## Sioyek macOS packaging
 
 **Status:** Local workaround verified on macOS 27.0.1 on 2026-10-04; waiting
