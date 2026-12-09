@@ -52,30 +52,25 @@ when switching apps with Hyper.
 
 ## Neovim nightly for watcher-backed autoread and multicursors
 
-**Status:** Waiting for both watcher-backed autoread and native multicursor
-support to reach the nixpkgs Neovim package.
+**Status:** Neovim 0.13.0 has shipped upstream with both features. As of
+2026-12-09, nixpkgs unstable reports 0.12.7 and the
+[0.13.0 bump PR](https://github.com/NixOS/nixpkgs/pull/599971) is open.
 
 Neovim nightly is used so `autoread` notices external edits through file-system
 watchers without custom polling autocommands. The configuration also relies on
 native multicursors (the `Q` workflow and `nvim.multicursor` namespace used by
-the Ctrl-L clearing binding). Both features must be available before leaving
-nightly, including when evaluating Neovim 0.13 as a replacement.
-
-As of 2026-12-03, the locked nixpkgs package and unstable package index both
-report Neovim 0.12.6. Upstream stable is
-[0.12.7](https://github.com/neovim/neovim/releases/tag/v0.12.7); the
-[0.13 release is still pending](https://github.com/neovim/neovim/issues/41449).
-The 0.12 line does not meet the requirements above.
+the Ctrl-L clearing binding). Both landed in
+[Neovim 0.13.0](https://github.com/neovim/neovim/blob/v0.13.0/runtime/doc/news.txt).
 
 - Upstream: [neovim/neovim#37971](https://github.com/neovim/neovim/pull/37971)
 - Temporary code:
   - `flake.nix`: the `neovim-nightly-overlay` input and Darwin package override.
   - `config/nvim/lua/config/autocmds.lua`: the commented pre-watcher fallback.
   - `config/nvim/lua/config/options.lua`: the `autoread` dependency note.
-- Once nixpkgs Neovim contains both features, verify external-edit autoread
-  and native multicursor creation/clearing with the existing Neovim tests.
-  Then remove the nightly input, output
-  argument, and package override; delete the commented fallback and its `TODO`.
+- Once the locked nixpkgs revision packages 0.13.0 or later, verify
+  external-edit autoread and native multicursor creation/clearing with the
+  existing Neovim tests. Then remove the nightly input, output argument, and
+  package override; delete the commented fallback and its `TODO`.
   Keep `vim.o.autoread = true`, but remove its nightly-specific comment.
 
 ## Snacks image detection in Rex
