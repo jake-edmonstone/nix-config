@@ -83,7 +83,7 @@ function hideOthers(ids) {
 function place(win, frame) {
   const current = win.frame;
   if (current && ["x", "y", "w", "h"].every((key) => current[key] === frame[key])) return;
-  if (!win.moveAndResize(frame)) console.warn(`Hyper: could not resize window ${win.id}`);
+  if (!win.moveAndResize(frame, 0)) console.warn(`Hyper: could not resize window ${win.id}`);
 }
 
 function arrange(ids, split) {
