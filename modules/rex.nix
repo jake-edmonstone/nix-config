@@ -66,9 +66,11 @@ in
     "Workspace.tabsFillAvailableSpace" = true;
     "Workspace.showsProcessesInActivity" = true;
     "Workspace.experiments.usesNewQuickSwitcher" = false;
+    "Workspace.experiments.terminalGridAnchor" = "top";
     "Workspace.terminalFontName" = "Maple Mono NF";
     "Workspace.terminalFontPointSize" = 18.0;
-    "Workspace.terminalCellHeightPercent" = 8.0;
+    "Workspace.terminalCellHeightPercent" = 10.0;
+    "Workspace.terminalPaddingY" = 4.0;
     "Workspace.terminalCursorStyleForced" = false;
     "Workspace.terminalCopyOnSelect" = true;
     "Workspace.terminalSelectionRoundedCorners" = true;

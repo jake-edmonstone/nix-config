@@ -31,6 +31,7 @@ return {
       end
     end,
     opts = {
+      dashboard = { enabled = false },
       explorer = { enabled = false },
       -- Inline image rendering (PDF / LaTeX / Mermaid / raster) via Kitty
       -- graphics. `needs_setup = true` in Snacks.image, so this opt-in is
@@ -64,10 +65,19 @@ return {
     opts = function(_, opts)
       opts.options.component_separators = { left = "", right = "" } -- pipe separator character: │
       opts.options.section_separators = ""
+      local pretty_path = LazyVim.lualine.pretty_path({ modified_sign = " ●", modified_hl = "LualineModified" })
       opts.sections.lualine_c = {
         { "diagnostics" },
         { "filetype", icon_only = true, separator = "", padding = { left = 1, right = 0 } },
-        { LazyVim.lualine.pretty_path({ modified_sign = " ●", modified_hl = "LualineModified" }) },
+        {
+          function()
+            local footer = vim.b.startup_footer
+            if footer and footer.tick == vim.api.nvim_buf_get_changedtick(0) and vim.api.nvim_buf_get_name(0) == "" then
+              return footer.text
+            end
+            return pretty_path()
+          end,
+        },
       }
       table.insert(opts.sections.lualine_x, { "lsp_status" })
       opts.sections.lualine_z = {}

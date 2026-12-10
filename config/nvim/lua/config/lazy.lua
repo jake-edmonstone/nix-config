@@ -20,6 +20,28 @@ end
 
 vim.opt.rtp:prepend(lazypath)
 
+vim.api.nvim_create_autocmd("User", {
+  pattern = "LazyVimStarted",
+  once = true,
+  callback = function()
+    if vim.fn.argc(-1) == 0 and vim.bo.buftype == "" and vim.api.nvim_buf_get_name(0) == "" then
+      local buf = vim.api.nvim_get_current_buf()
+      local stats = require("lazy").stats()
+      vim.b[buf].startup_footer = {
+        text = ("Neovim loaded %d/%d plugins in %.2f ms"):format(stats.loaded, stats.count, stats.startuptime),
+        tick = vim.api.nvim_buf_get_changedtick(buf),
+      }
+      vim.api.nvim_create_autocmd("BufLeave", {
+        buffer = buf,
+        once = true,
+        callback = function()
+          vim.b[buf].startup_footer = nil
+        end,
+      })
+    end
+  end,
+})
+
 require("lazy").setup({
   spec = {
     -- add LazyVim and import its plugins

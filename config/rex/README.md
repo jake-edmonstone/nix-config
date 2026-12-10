@@ -24,11 +24,12 @@ after changing their colors. Importing creates app-owned custom themes, so it
 is deliberately not repeated automatically on every activation.
 
 Appearance defaults currently cover the UI-selected blendTheme material,
-compact panes, pane headers on hover, Maple Mono NF at 18pt, 8% additional cell height,
+compact panes, pane headers on hover, Maple Mono NF at 18pt, 10% additional cell height,
 application-controlled cursor shape and the experimental Warp trail.
 The toolbar is always visible above the panes, with Back and Forward arrows
-enabled and the Activity and Command Palette buttons hidden. Terminal padding
-can match program colors.
+enabled and the Activity and Command Palette buttons hidden. The terminal grid
+is anchored to the top with 4pt of vertical padding, tuned for the maximized
+laptop window. Terminal padding can match program colors.
 They also preserve copy-on-selection, rounded selections, smooth scrolling,
 pane glass disabled, inactive-pane fading (`both`), standard inactive-window
 pane styles, themed shell icons, up to three tab icons without tinting, tabs
@@ -44,7 +45,6 @@ not been verified, so Nix does not guess them):
 
 - Terminal > Keyboard: Option sends Alt.
 - Terminal > Cursor: Normal blink speed; do not force cursor style.
-- Interface > Pane Padding: small vertical padding, approximately 3 points.
 - Choose the same light/dark appearance as theme.nix.
 
 Advanced appearance sets 10% window transparency and 20% blur as a starting
