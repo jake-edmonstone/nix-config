@@ -5,10 +5,10 @@ corresponding `TODO` comments in the code until each item is resolved.
 
 ## Typst docs MCP protocol stability
 
-**Status:** Rechecked on 2026-12-05 with Codex CLI 0.174.0. The unpatched
+**Status:** Rechecked on 2026-12-09 with Codex CLI 0.175.0. The unpatched
 server's `typst_docs` tool returned the official
 [Heading reference](https://typst.app/docs/reference/model/heading/), but
-[the protocol flag is still under development](https://github.com/openai/codex/blob/rust-v0.174.0/codex-rs/features/src/lib.rs#L1850)
+[the protocol flag is still under development](https://github.com/openai/codex/blob/rust-v0.175.0/codex-rs/features/src/lib.rs#L1862-L1867)
 and triggers a startup warning.
 
 - `modules/codex.nix` enables `features.mcp_2026_07_28` and sets
@@ -21,34 +21,21 @@ and triggers a startup warning.
 
 ## Sioyek macOS packaging
 
-**Status:** Local workaround verified on macOS 27.0.1 on 2026-10-04; waiting
-for nixpkgs packaging fixes.
-
-Checked on 2026-12-03: the locked stock package,
+**Status:** Only the resource-placement override remains. The locked stock package,
 `2.0.0-unstable-2026-11-04`, still installs shaders, default configs, and the
 tutorial in `Contents/MacOS`, but Sioyek reads them from `Contents/Resources`.
-Missing shaders leave PDF pages blank. The stock package still enables Qt
-wrapping.
+Missing shaders leave PDF pages blank.
 
 Upstream fix: [nixpkgs#566097: install Darwin resources into Contents/Resources](https://github.com/NixOS/nixpkgs/pull/566097).
-This PR is still open. It addresses the blank pages, but does not change
-executable wrapping. Once it lands in the locked nixpkgs revision, remove the
-resource-moving step. Retain the unwrapped executable and `qt.conf` workaround
-until the PID/hiding issue is also resolved.
+Once this fix or an equivalent one reaches the locked nixpkgs revision, remove
+the `programs.sioyek.package` override in `modules/sioyek.nix`. Verify that the
+stock app renders PDFs, launches with Hyper-P, and hides when switching away.
 
-The copied app's Qt executable wrapper also leaves AppKit reporting its PID as
-`-1`, so Hammerspoon cannot manage it normally. A temporary copy with the native
-executable and corrected resources rendered the tutorial and hid correctly
-when switching apps with Hyper.
-
-- Temporary code: `programs.sioyek.package`, `qtRuntime`, and `qtConf` in
-  `modules/sioyek.nix`.
-- Move the resources into their expected directory and use Qt's supported
-  [qt.conf](https://doc.qt.io/qt-6/qt-conf.html) for plugin/QML paths instead of
-  wrapping the app executable. Hammerspoon needs no special-case workaround.
-- Remove the override and Qt configuration helpers when the stock nixpkgs
-  package renders PDFs and exposes a valid application PID. Test both opening
-  from Finder/Hyper-P and hiding when switching to another app.
+The stock Qt wrapper previously caused AppKit to report PID `-1`. On
+2026-12-09, a temporary copy with only the resource fix rendered the tutorial,
+reported a valid PID to Hammerspoon 2 beta 7, and hid on the first switch to
+Rex in all three trials. The unwrapping and custom `qt.conf` were removed;
+verify a cold Hyper-P launch of the installed copy after switching.
 
 ## Neovim nightly for watcher-backed autoread and multicursors
 
@@ -65,12 +52,11 @@ the Ctrl-L clearing binding). Both landed in
 - Upstream: [neovim/neovim#37971](https://github.com/neovim/neovim/pull/37971)
 - Temporary code:
   - `flake.nix`: the `neovim-nightly-overlay` input and Darwin package override.
-  - `config/nvim/lua/config/autocmds.lua`: the commented pre-watcher fallback.
   - `config/nvim/lua/config/options.lua`: the `autoread` dependency note.
 - Once the locked nixpkgs revision packages 0.13.0 or later, verify
   external-edit autoread and native multicursor creation/clearing with the
   existing Neovim tests. Then remove the nightly input, output argument, and
-  package override; delete the commented fallback and its `TODO`.
+  package override.
   Keep `vim.o.autoread = true`, but remove its nightly-specific comment.
 
 ## Snacks image detection in Rex
@@ -196,33 +182,15 @@ protocol is not a general-purpose replacement for a configurable status bar.
   the active tag and elapsed time, with no idle polling when practical, then
   remove this entry after verifying start/stop updates and refresh cost.
 
-## Rex Back and Forward toggle missing with top tabs
+## Rex tab-number hints with Ctrl-B
 
-**Status:** Still reproducible on Rex 1.0.1 on 2026-12-03. With the toolbar
-layout set to Above, the enabled arrows are visible, but the toggle is absent
-from Interface, Customize tabs, and Settings search.
-
-- Workaround: In **Settings > Interface**, switch the toolbar layout to a
-  sidebar, enable **Show Back and Forward buttons**, then switch back to
-  **Above**. The arrows remain visible in the top toolbar.
-- Upstream: [Back and forward buttons are not supported for horizontal?](https://discord.com/channels/1546797889009881158/1574879519154770022)
-  is marked deferred. The [settings reference](https://www.superlogical.com/rex/docs/reference/mac-settings#setting-window-show-back-and-forward-buttons)
-  describes support in both the tab bar and the sidebar.
-- Remove this entry once the toggle can be changed directly with the toolbar
-  set to Above and the arrows still work there.
-
-## Rex tab-number hints and toolbar reveal with Ctrl-B
-
-**Status:** Rechecked on 2026-11-17. Prefix-triggered tab-number hints remain
-an active feature request; no native prefix-triggered toolbar reveal setting
-was found. No local workaround is installed.
+**Status:** Rechecked on 2026-12-09. Prefix-triggered tab-number hints remain
+an active feature request. No local workaround is installed.
 
 Holding Cmd reveals Rex's tab-number hints, but they do not appear while a
 tmux-style key sequence is pending. Our Ctrl-B then 1-9 bindings select tabs
 through `client.tab.goto`, so it would be useful to see the corresponding
 numbers immediately after pressing Ctrl-B.
-When the toolbar is set to Show on hover, pressing Ctrl-B should also reveal
-it so those numbers and tabs are visible without moving the pointer.
 
 - Upstream: [Consistent tab numbering](https://discord.com/channels/1546797889009881158/1566437212436955156),
   which requests showing the number legend while a key sequence is pending.
@@ -230,13 +198,6 @@ it so those numbers and tabs are visible without moving the pointer.
   also discusses custom modifiers and prefix-based tab navigation.
 - [Show key sequence hints](https://www.superlogical.com/rex/docs/reference/mac-settings#keyboard)
   lists possible next keys in a separate overlay; it is not a substitute for
-  numbers on the actual tabs. [Reveal Toolbar](https://www.superlogical.com/rex/docs/reference/mac-actions#action-client-toolbar-reveal)
-  (`client.toolbar.reveal`, normally Cmd-Option-T) can reveal an auto-hidden
-  toolbar manually. No dedicated upstream request for revealing it on prefix
-  was found; the linked numbering requests do not establish that it is planned.
-- Check future Rex updates for this behavior. Verify that Ctrl-B reveals
-  the toolbar in Show on hover mode and displays tab-number hints matching
-  Ctrl-B then 1-9 in the active tab layout. Check that the toolbar hides again
-  after completing or cancelling the sequence. Enable native options if
-  required, and resolve the two capabilities independently before removing
-  this entry.
+  numbers on the actual tabs.
+- Remove this entry once Ctrl-B shows numbers on the tabs matching the 1-9
+  bindings and the hints disappear when the sequence ends or is cancelled.
