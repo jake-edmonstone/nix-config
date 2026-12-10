@@ -4,6 +4,22 @@ rex.set("resume.trust.nvim", {
 	command = { "nvim", "-S", rex.match.under(state .. "/nvim/osc7577") },
 })
 
+-- TODO: replace the focus-history workaround with a native last-session action (see TECH_DEBT.md).
+rex.action({
+	name = "last_session",
+	title = "Switch to Last Session",
+	run = function()
+		local current = rex.session.view()
+		if not current or not current.session_id then
+			return
+		end
+		local previous = rex.call("focus_history.reverse", { not_session_id = current.session_id })
+		if previous.session_id then
+			rex.client.queue("session.select", { session_id = previous.session_id })
+		end
+	end,
+})
+
 -- Native Rex sessions, tabs and panes.
 rex.bind("ctrl+p", "client.tab.previous")
 rex.bind("ctrl+n", "client.tab.next")
@@ -13,6 +29,7 @@ rex.bind("ctrl+b>c", "client.tab.new")
 rex.bind("ctrl+b>shift+\\", "pane.split", { direction = "right" })
 rex.bind("ctrl+b>-", "pane.split", { direction = "down" })
 rex.bind("ctrl+b>s", "session.switch")
+rex.bind("ctrl+b>shift+l", "last_session")
 rex.bind("ctrl+b>w", "pane.new_floating")
 rex.bind("ctrl+b>z", "pane.zoom")
 rex.bind("ctrl+b>[", "pane.copy_mode.enter")

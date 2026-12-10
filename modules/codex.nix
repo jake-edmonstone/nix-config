@@ -76,7 +76,7 @@ in
 
     settings = {
       model = "gpt-6.2-sol";
-      model_reasoning_effort = "high";
+      model_reasoning_effort = "medium";
       sandbox_mode = "workspace-write";
       approval_policy = "on-request";
       approvals_reviewer = "user";

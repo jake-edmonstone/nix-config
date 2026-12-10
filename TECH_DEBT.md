@@ -182,6 +182,21 @@ protocol is not a general-purpose replacement for a configurable status bar.
   the active tag and elapsed time, with no idle polling when practical, then
   remove this entry after verifying start/stop updates and refresh cost.
 
+## Rex last-used session shortcut
+
+**Status:** Ctrl-B then Shift-L uses a Lua workaround while Rex lacks a native
+equivalent of tmux's `switch-client -l`.
+
+- [Last used session](https://discord.com/channels/1546797889009881158/1575442023828426884)
+  tracks native support and includes the community workaround: look up a
+  different session with `focus_history.reverse` and select it in the client.
+- This uses server-side pane focus, not the client's session-view history.
+  It can miss a session that was viewed without focusing a pane and does not
+  track switches between servers. `session.previous` follows sidebar order.
+- Once Rex has a native last-used-session action, bind it in `config/rex/init.lua`
+  and remove the custom action and its `TODO`. Verify that repeat presses toggle
+  between the last two sessions, including after switching via the sidebar.
+
 ## Rex tab-number hints with Ctrl-B
 
 **Status:** Rechecked on 2026-12-09. Prefix-triggered tab-number hints remain

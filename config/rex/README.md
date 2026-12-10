@@ -62,6 +62,9 @@ Ctrl-B then c creates a tab; | and - split right/down; s opens the native
 session picker; w opens a floating terminal; z zooms; r reloads Lua; 1-9
 select tabs. Ctrl-B twice sends a literal Ctrl-B.
 
+Ctrl-B then Shift-L goes back to the last session recorded in Rex's pane-focus
+history. This is a local workaround, not sidebar-order navigation.
+
 Ctrl-B then x closes the focused pane, falling back to the tab/window.
 Rex's built-in confirmation is activity-based, not unconditional; idle shells
 and commands that do not report activity may close without a prompt.

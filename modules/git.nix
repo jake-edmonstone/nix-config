@@ -1,4 +1,4 @@
-{ lib, ... }:
+{ config, lib, ... }:
 
 let
   theme = import ../theme.nix;
@@ -35,6 +35,7 @@ in
           renames = true;
         };
         rerere.enabled = true;
+        init.defaultBranch = "master";
         branch.sort = "-committerdate";
         column.ui = "auto";
         fetch = {
@@ -64,4 +65,6 @@ in
 
     gh.enable = true;
   };
+
+  home.file.".agents/skills/gh".source = "${config.programs.gh.package.src}/skills/gh";
 }
