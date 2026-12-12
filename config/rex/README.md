@@ -47,8 +47,7 @@ not been verified, so Nix does not guess them):
 - Terminal > Cursor: Normal blink speed; do not force cursor style.
 - Choose the same light/dark appearance as theme.nix.
 
-Advanced appearance sets 10% window transparency and 20% blur as a starting
-point for matching Ghostty's old 90% opacity and default blur. The apps
+Advanced appearance sets 35% window transparency and 20% blur. Rex and Ghostty
 use different blur scales. The hidden titlebar and Maple Mono's cv01 feature
 are not replicated. Truecolor application output is not remapped.
 

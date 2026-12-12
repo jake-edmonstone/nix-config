@@ -44,8 +44,7 @@ in
     "Workspace.interfaceStyle" = "blendTheme";
     "Workspace.experiments.isAdvancedAppearanceEnabled" = true;
     "Workspace.usesAdvancedCustomization" = true;
-    # Approximate Ghostty's 90% opacity and default blur.
-    "Workspace.windowTransparencyPercent" = 10;
+    "Workspace.windowTransparencyPercent" = 35;
     "Workspace.windowBlurPercent" = 20;
     "Workspace.usesPaneGlass" = false;
     "Workspace.paneDensity" = "compact";
