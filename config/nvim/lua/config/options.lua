@@ -12,7 +12,6 @@ vim.o.number = true
 vim.o.relativenumber = false
 vim.o.swapfile = false
 vim.o.clipboard = "unnamedplus"
-vim.opt.shortmess:remove("I") -- Show Neovim's built-in welcome screen.
 
 -- Over SSH, route the + register through OSC 52 directly. Nvim's auto-fallback
 -- is skipped when 'clipboard' is set; the terminal receives the escape and
