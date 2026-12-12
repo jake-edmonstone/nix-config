@@ -39,9 +39,10 @@ verify a cold Hyper-P launch of the installed copy after switching.
 
 ## Neovim nightly for watcher-backed autoread and multicursors
 
-**Status:** Neovim 0.13.0 has shipped upstream with both features. As of
-2026-12-09, nixpkgs unstable reports 0.12.7 and the
-[0.13.0 bump PR](https://github.com/NixOS/nixpkgs/pull/599971) is open.
+**Status:** The [Neovim 0.13.0 bump](https://github.com/NixOS/nixpkgs/pull/599971)
+merged into nixpkgs `master` on 2026-12-11. As of 2026-12-12,
+[`nixpkgs-unstable`](https://github.com/NixOS/nixpkgs/blob/nixpkgs-unstable/pkgs/by-name/ne/neovim-unwrapped/package.nix)
+still packages 0.12.7. Keep the nightly pin until the update reaches unstable.
 
 Neovim nightly is used so `autoread` notices external edits through file-system
 watchers without custom polling autocommands. The configuration also relies on
@@ -86,42 +87,28 @@ was marked completed on 2026-11-03.
   override and its `TODO`. Restart Neovim in Rex and verify `:checkhealth snacks`,
   an image-file preview, and inline images before removing this entry.
 
-## Rex scrollback restoration and agent resumption
+## Rex scrollback restoration
 
-**Status:** Rechecked on 2026-12-03. Rex's Server 1.0 release notes still say
-scrollback is not restored, and Codex does not report an OSC 7577 resume
-command. Rex first shipped OSC 7577 program resume in Server
-`0.1.0-preview.25` on 2026-11-25, bundled with macOS `0.1.0-preview.35`.
+**Status:** [Rex session restore](https://www.superlogical.com/rex/docs/features/session-restore)
+can restart programs, but that does not restore terminal scrollback.
 
-Rex already restores sessions, tabs, splits, names, IDs, and working directories
-after a server restart, as shipped in
-[preview.23 on 2026-10-29](https://discord.com/channels/1546797889009881158/1547349572299395172/1565448157691777055).
-Terminals without a supported, trusted resume command return as fresh shells.
-Program resume launches a new process and does not restore terminal scrollback
-or recover arbitrary interrupted computation.
+On 2026-12-12, an isolated Rex 1.0.2-preview.3 server restart restored the
+exact saved conversation with Codex 0.177.3 using
+[native OSC 7577](https://github.com/openai/codex/pull/66383) and Rex's built-in
+trust rule. The detection rule in `config/rex/init.lua` also reopened plain
+`lazygit` in the correct repository.
 
 - Scrollback: [Restore sessions after a server restart](https://discord.com/channels/1546797889009881158/1565461187422846977)
   explicitly requests saving previous terminal output. Its layout portion has
   shipped; that does not mean scrollback restoration has shipped too.
-- Codex resumption: Rex supports the [OSC 7577 Program Resume Protocol](https://www.superlogical.com/rex/docs/build/program-resume)
-  and ships a Codex trust rule, but Codex does not yet report a resume command.
-  Claude Code already resumes via its Rex hook. See [Rex Session Restore](https://www.superlogical.com/rex/docs/features/session-restore).
-  Rex 1.0 also supports detection-based resume rules for programs that don't
-  report a command. A generic relaunch such as `codex resume --last` cannot
-  guarantee each pane reopens its own conversation, so it does not resolve
-  this entry.
 - Related: [Layout restore discussion](https://discord.com/channels/1546797889009881158/1565463064038604908)
   includes community proposals for live server upgrades that preserve terminal
   connections and running processes. This is distinct from restoring after a
   reboot; it is not confirmed as implemented in Rex.
 - Keep the server running to preserve live work; closing the GUI alone does
   not require restoration. Neovim has a separate local workaround below.
-- Revisit Codex release notes for OSC 7577 support and Rex release notes for
-  scrollback restoration. Test in
-  a disposable session that scrollback survives a server restart and Codex
-  resumes the correct saved conversation in its original pane and directory.
-  Do not test by stopping the server while unrelated work is running. Resolve
-  each missing capability independently; remove this entry when both work.
+- Remove this entry once prior shell output survives an isolated Rex server
+  restart. Do not stop the live server to test this.
 
 ## Rex Tailscale startup notification
 

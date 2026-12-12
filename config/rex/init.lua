@@ -1,3 +1,8 @@
+rex.set("resume.trust.lazygit", {
+	command = { "lazygit" },
+	detect = true,
+})
+
 -- TODO: revisit this rule when Neovim supports OSC 7577 natively (see TECH_DEBT.md).
 local state = os.getenv("XDG_STATE_HOME") or "~/.local/state"
 rex.set("resume.trust.nvim", {
