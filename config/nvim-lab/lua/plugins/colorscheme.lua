@@ -31,6 +31,10 @@ local overrides = {
 }
 
 if is_dark then
+  overrides.MiniDiffSignAdd = { link = "GitSignsAdd" }
+  overrides.MiniDiffSignChange = { link = "GitSignsChange" }
+  overrides.MiniDiffSignDelete = { link = "GitSignsDelete" }
+
   -- Match Delta's `plus-style` and `minus-style` for diff lines. Snacks
   -- overlays syntax colors on code, so the background carries the add/remove cue.
   overrides.DiffAdd = { bg = "#002800", fg = "#F8F8F2" }

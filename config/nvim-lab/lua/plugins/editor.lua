@@ -76,32 +76,12 @@ return {
 
   {
     "nvim-mini/mini.diff",
-    event = "LazyFile",
-    opts = {
-      mappings = {
-        apply = "",
-        reset = "",
-        textobject = "",
-        goto_first = "",
-        goto_prev = "",
-        goto_next = "",
-        goto_last = "",
-      },
-      view = {
-        style = "sign",
-        -- Keep mini.diff active for overlay only; let gitsigns own gutter visuals.
-        signs = { add = " ", change = " ", delete = " " },
-        priority = 1,
-      },
-    },
+    opts = { mappings = { textobject = "ih" } },
     keys = {
-      {
-        "<leader>go",
-        function()
-          require("mini.diff").toggle_overlay(0)
-        end,
-        desc = "Toggle mini.diff overlay",
-      },
+      { "<leader>ghs", "ghih", remap = true, desc = "Stage Hunk" },
+      { "<leader>ghr", "gHih", remap = true, desc = "Reset Hunk" },
+      { "<leader>ghs", "gh", mode = "x", remap = true, desc = "Stage Selection" },
+      { "<leader>ghr", "gH", mode = "x", remap = true, desc = "Reset Selection" },
     },
   },
 }
