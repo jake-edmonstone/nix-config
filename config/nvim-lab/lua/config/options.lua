@@ -1,0 +1,30 @@
+vim.g.snacks_animate = false
+
+-- TODO: remove the nightly dependency once nixpkgs Neovim includes
+-- neovim/neovim#37971. Until then, 'autoread' is backed by OS file watchers
+-- only on the pinned nightly build.
+vim.o.autoread = true
+vim.o.winborder = "rounded"
+vim.o.pumborder = "rounded"
+-- hide whitespace indicators (LazyVim enables list by default)
+vim.o.list = false
+vim.o.number = true
+vim.o.relativenumber = false
+vim.o.swapfile = false
+vim.o.clipboard = "unnamedplus"
+
+-- Over SSH, route the + register through OSC 52 directly. Nvim's auto-fallback
+-- is skipped when 'clipboard' is set; the terminal receives the escape and
+-- writes to the local clipboard.
+if vim.env.SSH_TTY then
+  vim.g.clipboard = "osc52"
+end
+
+-- blinking block in normal, blinking bar in insert, horizontal in replace
+vim.o.guicursor =
+  "n-v-c-sm:block-blinkwait700-blinkon400-blinkoff250,i-ci-ve:ver25-blinkwait700-blinkon400-blinkoff250,r-cr-o:hor20"
+
+vim.g.root_spec = { "cwd" } -- use cwd as root, not git repo
+
+-- (nvim.undotree is a built-in optional plugin; loaded on-demand from the `U`
+-- keymap in config/keymaps.lua via packadd, so we don't pay for it at startup.)
