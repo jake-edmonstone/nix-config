@@ -40,9 +40,10 @@ verify a cold Hyper-P launch of the installed copy after switching.
 ## Neovim nightly for watcher-backed autoread and multicursors
 
 **Status:** The [Neovim 0.13.0 bump](https://github.com/NixOS/nixpkgs/pull/599971)
-merged into nixpkgs `master` on 2026-12-11. As of 2026-12-12,
+merged into nixpkgs `master` on 2026-12-11. As of 2026-12-13,
 [`nixpkgs-unstable`](https://github.com/NixOS/nixpkgs/blob/nixpkgs-unstable/pkgs/by-name/ne/neovim-unwrapped/package.nix)
-still packages 0.12.7. Keep the nightly pin until the update reaches unstable.
+still packages 0.12.7. Watch the `nixpkgs-unstable` row in the
+[PR tracker](https://nixpkgs-tracker.ocfox.me/?pr=599971) before updating the lockfile.
 
 Neovim nightly is used so `autoread` notices external edits through file-system
 watchers without custom polling autocommands. The configuration also relies on
@@ -203,3 +204,17 @@ numbers immediately after pressing Ctrl-B.
   numbers on the actual tabs.
 - Remove this entry once Ctrl-B shows numbers on the tabs matching the 1-9
   bindings and the hints disappear when the sequence ends or is cancelled.
+
+## Interactive Brokers plugin in Codex
+
+**Status:** On 2026-12-14, Codex Desktop and CLI 0.177.4 failed to install
+the official IBKR plugin. The [bundle validator](https://github.com/openai/codex/blob/rust-v0.177.4/codex-rs/core-plugins/src/remote_bundle.rs#L697-L711)
+reported `remote plugin bundle did not contain a standard plugin root with plugin.json`.
+The ChatGPT connection worked separately. The direct MCP fallback and its
+local credentials were removed after testing.
+
+- After a Codex or marketplace update, retry
+  `codex plugin add app-69bc11db874881918718abaca20b68ce@openai-curated-remote`.
+- In a fresh Codex session, verify that the official plugin can retrieve an
+  account summary and that ChatGPT still has access. Use read-only checks.
+  Drop this entry once both work without a separate MCP configuration.

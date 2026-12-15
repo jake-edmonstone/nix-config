@@ -225,6 +225,7 @@ in
       "google-chrome"
       "hammerspoon/tap/hammerspoon2"
       "helium-browser"
+      "ibkr"
       "keyboardcleantool"
       "microsoft-outlook"
       "microsoft-powerpoint"
