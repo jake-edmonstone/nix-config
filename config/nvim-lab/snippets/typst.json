@@ -1,0 +1,6 @@
+{
+  "Typst preamble": {
+    "prefix": "pre",
+    "body": ["#import \"../course-preamble.typ\": *", "#show: preamble$0"]
+  }
+}

@@ -1,15 +1,25 @@
-return {
-  -- load custom lua-format snippets (the luasnip extra only loads vscode-format)
-  {
-    "L3MON4D3/LuaSnip",
-    config = function(_, opts)
-      require("luasnip").setup(opts)
-      require("luasnip.loaders.from_lua").lazy_load({
-        paths = { vim.fn.stdpath("config") .. "/snippets" },
-      })
-    end,
-  },
+-- Native snippets have no pattern triggers. Generate the body for mytable7x3, etc.
+local function expand_table(cmp)
+  if vim.bo.filetype ~= "typst" then return end
+  local col = vim.fn.col(".") - 1
+  local before = vim.api.nvim_get_current_line():sub(1, col)
+  local start, rows, cols = before:match("%f[%w_]()mytable(%d+)x(%d+)$")
+  if not start then return end
+  rows, cols = tonumber(rows), tonumber(cols)
+  if rows < 1 or cols < 1 or rows * cols > 10000 then
+    vim.notify("Expected 1 to 10000 table cells", vim.log.levels.WARN)
+    return true
+  end
 
+  local line = "  (" .. string.rep([[\$\$]], cols, ", ") .. "),"
+  cmp.hide()
+  -- Blink uses an expression mapping, so edit only after it returns.
+  local body = "#my-table((\n" .. string.rep(line, rows, "\n") .. "\n))$0"
+  return string.rep(vim.keycode("<BS>"), col - start + 1)
+    .. vim.keycode("<Cmd>") .. "lua vim.snippet.expand(" .. vim.inspect(body) .. ")" .. vim.keycode("<CR>")
+end
+
+return {
   {
     "saghen/blink.cmp",
     opts = {
@@ -44,6 +54,7 @@ return {
       keymap = {
         preset = "enter",
         ["<Tab>"] = {
+          expand_table,
           function(cmp)
             return cmp.accept({ index = 1 })
           end,
