@@ -176,10 +176,7 @@ in
     determinateNixd.telemetry.sentry.endpoint = null;
   };
 
-  security.pam.services.sudo_local = {
-    touchIdAuth = true;
-    reattach = true; # Preserve Touch ID across detached terminal sessions.
-  };
+  security.pam.services.sudo_local.touchIdAuth = true;
 
   environment.shells = [ pkgs.fish ];
 

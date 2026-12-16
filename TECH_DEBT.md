@@ -87,6 +87,22 @@ trust rule. The detection rule in `config/rex/init.lua` also reopened plain
 - Remove this entry once prior shell output survives an isolated Rex server
   restart. Do not stop the live server to test this.
 
+## Remote sudo in Rex
+
+**Status:** Both `nh darwin switch` and `sudo -v` stalled without a terminal
+prompt in remote Rex sessions. macOS logged a request for biometric interaction.
+The Mac may be presenting a local Touch ID dialog that the remote client cannot see.
+
+- Upstream: [macOS password fallback request](https://discord.com/channels/1546797889009881158/1569896777014968474)
+  (deferred) and [remote authentication from iOS](https://discord.com/channels/1546797889009881158/1569450541036216330)
+  (active).
+- Trial: `hosts/darwin/default.nix` keeps Touch ID but no longer enables
+  `pam_reattach`. Rex may already run in the graphical session, so this alone
+  may not restore password prompts.
+- After switching locally, run `sudo -k -v` in separate local and remote Rex
+  tabs. Confirm local Touch ID still works and remote authentication succeeds
+  without anyone at the Mac before removing this entry.
+
 ## Rex Tailscale startup notification
 
 **Status:** Saw the "Tailscale stopped" notification on Rex build 2308 after
