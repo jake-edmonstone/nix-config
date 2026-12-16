@@ -2,6 +2,15 @@
 local api = vim.api
 local function check()
 	assert(vim.env.NVIM_APPNAME == "nvim-lab" and not package.loaded.lazy)
+	vim.bo.filetype = "xml"
+	assert(vim.bo.shiftwidth == 4 and vim.bo.tabstop == 4 and vim.bo.softtabstop == 4)
+	vim.bo.filetype = "text"
+	assert(vim.bo.shiftwidth == 2 and vim.bo.tabstop == 2 and vim.bo.softtabstop == 0)
+	assert(vim.bo.omnifunc == "")
+	vim.bo.filetype = "markdown"
+	assert(vim.fn.maparg("<Tab>", "i", false, true).buffer == 1)
+	vim.bo.filetype = "text"
+	assert(vim.bo.indentexpr == "" and vim.fn.maparg("<Tab>", "i", false, true).buffer == 0)
 	assert(vim.fn.maparg("gsn", "n", false, true).callback == MiniSurround.update_n_lines)
 	assert(vim.fn.maparg("<C-s>", "i", false, true).desc == "vim.lsp.buf.signature_help()")
 	for _, key in ipairs({
@@ -17,6 +26,14 @@ local function check()
 	local path = vim.fn.tempname() .. ".typ"
 	assert(not package.loaded["typst-preview.commands"] and not package.loaded["nvim-ts-autotag"])
 	vim.cmd.edit(path)
+	assert(vim.lsp.config.tinymist.settings.formatterMode == "typstyle" and vim.lsp.config.tinymist.cmd)
+	assert(vim.lsp.config.lua_ls.settings.Lua.runtime.version == "LuaJIT" and vim.lsp.config.lua_ls.cmd)
+	local resolved
+	require("util.prompt.context").inject("@buffer @cursor @unknown", api.nvim_get_current_win(), function(text)
+		resolved = text
+	end)
+	local ref = "@" .. vim.fn.fnamemodify(api.nvim_buf_get_name(0), ":.")
+	assert(resolved == ref .. " " .. ref .. "#L1 @unknown")
 	assert(vim.fn.exists(":TypstPreviewToggle") == 2 and not package.loaded["nvim-ts-autotag"])
 	local typst = api.nvim_get_current_buf()
 	vim.cmd.Preamble()
@@ -24,7 +41,7 @@ local function check()
 	assert(vim.fn.getline(1) == '#import "../course-preamble.typ": *')
 	assert(vim.fn.getline(4) == "  ($$, $$, $$),")
 	vim.cmd.colorscheme(vim.g.colors_name)
-	local tabs = require("plugins.bars")
+	local tabs = require("config.tabline")
 	local function color(group)
 		return api.nvim_get_hl(0, { name = group, link = false }).fg
 	end

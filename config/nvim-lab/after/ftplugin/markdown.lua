@@ -1,0 +1,12 @@
+local function map(mode, lhs, rhs, desc)
+  vim.keymap.set(mode, lhs, rhs, { buffer = true, desc = desc })
+  local undo = ("execute '%sunmap <buffer> %s'"):format(mode, lhs)
+  vim.b.undo_ftplugin = (vim.b.undo_ftplugin and vim.b.undo_ftplugin .. " | " or "") .. undo
+end
+
+map("n", "o", "o<cmd>AutolistNewBullet<cr>", "Continue list below")
+map("n", "O", "O<cmd>AutolistNewBulletBefore<cr>", "Continue list above")
+map("n", "<CR>", "<cmd>AutolistToggleCheckbox<cr><CR>", "Toggle checkbox")
+map("i", "<Tab>", "<cmd>AutolistTab<cr>", "Indent list item")
+map("i", "<S-Tab>", "<cmd>AutolistShiftTab<cr>", "Dedent list item")
+map("i", "<CR>", "<CR><cmd>AutolistNewBullet<cr>", "Continue list")

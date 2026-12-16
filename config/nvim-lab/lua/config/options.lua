@@ -24,6 +24,7 @@ vim.o.guicursor =
 
 vim.o.ignorecase = true
 vim.o.smartcase = true
+vim.opt.wildoptions:append("fuzzy")
 vim.o.expandtab = true
 vim.o.shiftwidth = 2
 vim.o.tabstop = 2

@@ -1,16 +1,3 @@
-if vim.env.TERM_PROGRAM == "rex" then
-  -- TODO: remove once Snacks recognizes Rex (see TECH_DEBT.md).
-  vim.env.SNACKS_GHOSTTY = "true"
-end
-require("snacks").setup({
-  image = { enabled = true },
-  picker = { enabled = true, hidden = true, win = { preview = { wo = { wrap = true } } } },
-  styles = { win = { border = "rounded" }, lazygit = { border = "rounded" } },
-})
-
-require("mini.icons").setup()
-MiniIcons.mock_nvim_web_devicons()
-require("plugins.bars")
 require("mini.diff").setup({
   mappings = { textobject = "ih" },
   view = { style = "sign", signs = { add = "▎", change = "▎", delete = "" } },
@@ -45,18 +32,29 @@ require("mini.surround").setup({
 vim.keymap.set("n", "gsn", MiniSurround.update_n_lines, { desc = "Change surround search range" })
 require("mini.pairs").setup()
 require("todo-comments").setup()
-require("trouble").setup()
-local wk = require("which-key")
-wk.setup()
-for key, name in pairs({
-  a = "AI",
-  b = "Buffers",
-  c = "Code",
-  f = "Files",
-  g = "Git",
-  s = "Search",
-  u = "UI",
-  x = "Trouble",
-}) do
-  wk.add({ { "<leader>" .. key, group = name } })
-end
+
+-- Load optional plugins once; buffer-local mappings live in after/ftplugin.
+vim.api.nvim_create_autocmd("FileType", {
+  pattern = "typst",
+  once = true,
+  callback = function()
+    vim.cmd.packadd("typst-preview.nvim")
+    require("typst-preview").setup({
+      open_cmd = "open -b net.imput.helium %s",
+      dependencies_bin = { tinymist = "tinymist", websocat = "websocat" },
+    })
+  end,
+})
+vim.api.nvim_create_autocmd("FileType", {
+  pattern = "markdown",
+  once = true,
+  callback = function()
+    vim.cmd.packadd("render-markdown.nvim")
+    require("render-markdown").setup({
+      code = { sign = false, width = "block", right_pad = 1 },
+      heading = { sign = false, icons = {} },
+      checkbox = { enabled = false },
+    })
+    require("autolist").setup()
+  end,
+})

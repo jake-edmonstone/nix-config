@@ -76,7 +76,7 @@ local ok, err = xpcall(function()
   local lazy = vim.fn.stdpath("data") .. "/lazy/"
   vim.opt.runtimepath:append(lazy .. "mini.files")
   vim.opt.runtimepath:append(lazy .. "mini.icons")
-  vim.opt.runtimepath:append(root .. "/config/nvim")
+  vim.opt.runtimepath:append(root .. "/config/" .. (arg[2] or "nvim"))
   require("mini.icons").setup()
   MiniFiles = require("mini.files")
   MiniFiles.setup({ content = {
