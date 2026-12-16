@@ -10,8 +10,13 @@
 local api = vim.api
 local ns = api.nvim_create_namespace("mini_files_symlinks")
 local uv = vim.uv
+-- Only pending callbacks need to retain their scan token.
+local latest = setmetatable({}, { __mode = "v" })
 
 local function markSymlinks(buf_id)
+  if not api.nvim_buf_is_loaded(buf_id) then return end
+  local token = {}
+  latest[buf_id] = token
   api.nvim_buf_clear_namespace(buf_id, ns, 0, -1)
   local MiniFiles = require("mini.files")
   if api.nvim_buf_line_count(buf_id) == 0 then return end
@@ -23,7 +28,7 @@ local function markSymlinks(buf_id)
   local parent = vim.fn.fnamemodify(first.path, ":h")
 
   uv.fs_scandir(parent, function(scan_err, req)
-    if scan_err or not req then return end
+    if scan_err or not req or latest[buf_id] ~= token then return end
 
     local links = {}
     local unknown = {}
@@ -43,7 +48,7 @@ local function markSymlinks(buf_id)
     local function afterUnknownResolved()
       if next(links) == nil then return end
       vim.schedule(function()
-        if not api.nvim_buf_is_valid(buf_id) then return end
+        if latest[buf_id] ~= token or not api.nvim_buf_is_loaded(buf_id) then return end
         local current = MiniFiles.get_fs_entry(buf_id, 1)
         if not current or vim.fs.normalize(vim.fn.fnamemodify(current.path, ":h")) ~= vim.fs.normalize(parent) then
           return
@@ -64,7 +69,7 @@ local function markSymlinks(buf_id)
             if line then
               local _, prefix_end = line:find("^/%d+/.-/")
               if prefix_end then
-                local nameStart = line:find(vim.pesc(entry.name), prefix_end + 1)
+                local nameStart = line:find(entry.name, prefix_end + 1, true)
                 if nameStart then
                   api.nvim_buf_set_extmark(buf_id, ns, line_idx, nameStart - 1, {
                     end_col = nameStart + #entry.name - 1,

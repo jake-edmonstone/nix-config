@@ -7,6 +7,7 @@ local api = vim.api
 
 --- Returns the relative path of the current buffer, or nil for unnamed/special buffers.
 local function buf_path()
+  if vim.bo.buftype ~= "" then return nil end
   local name = api.nvim_buf_get_name(0)
   if name == "" then return nil end
   return vim.fn.fnamemodify(name, ":.")
@@ -101,7 +102,9 @@ api.nvim_set_hl(0, hl_border, { fg = palette.purple, bg = palette.background })
 api.nvim_set_hl(0, hl_title, { fg = palette.background, bg = palette.purple, bold = true })
 api.nvim_set_hl(0, hl_placeholder, { fg = palette.purple, bold = true })
 
---- Replace @placeholders with actual context, longest-first to avoid partial matches.
+local placeholder_pattern = "@[%w_]+"
+
+--- Replace original tokens only, leaving inserted context untouched.
 --- Invokes cb(result) when done. Asynchronous because @diff shells out to git,
 --- which can take multiple seconds on large repos; we don't want to freeze the
 --- editor on `:wait()`. All other placeholders resolve synchronously.
@@ -115,17 +118,15 @@ local function inject(prompt, source_win, cb)
   local git_cwd = source_name ~= "" and vim.fs.dirname(source_name) or nil
   local failed = {}
 
-  -- Snapshot @diff presence on the ORIGINAL prompt so a sync placeholder whose
-  -- resolved value happens to contain the literal "@diff" can't trigger a
-  -- spurious git subprocess.
-  local has_diff = prompt:find("@diff", 1, true) ~= nil
+  local requested, values = {}, {}
+  for key in prompt:gmatch(placeholder_pattern) do requested[key] = true end
 
   -- Resolve synchronous placeholders first. @diff is handled below.
   for _, key in ipairs(placeholder_names) do
-    if key ~= "@diff" and prompt:find(key, 1, true) then
+    if key ~= "@diff" and requested[key] then
       local val = M.contexts[key]()
       if val then
-        prompt = prompt:gsub(vim.pesc(key), function() return val end)
+        values[key] = val
       else
         failed[#failed + 1] = key
       end
@@ -136,14 +137,14 @@ local function inject(prompt, source_win, cb)
     if #failed > 0 then
       vim.notify("Could not resolve: " .. table.concat(failed, ", "), vim.log.levels.WARN)
     end
-    cb(prompt)
+    cb((prompt:gsub(placeholder_pattern, values)))
   end
 
-  if has_diff then
+  if requested["@diff"] then
     vim.system({ "git", "--no-pager", "diff" }, { text = true, cwd = git_cwd }, function(obj)
       vim.schedule(function()
         if obj.code == 0 and obj.stdout and obj.stdout ~= "" then
-          prompt = prompt:gsub(vim.pesc("@diff"), function() return obj.stdout end)
+          values["@diff"] = obj.stdout
         else
           failed[#failed + 1] = "@diff"
         end
@@ -228,7 +229,24 @@ function M.ask(default)
   vim.wo[win].scrolloff = 0
   vim.wo[win].winhl = "Normal:" .. hl .. ",FloatBorder:" .. hl_border .. ",FloatTitle:" .. hl_title
   vim.bo[buf].buftype = "nofile"
+  vim.b[buf].minicompletion_disable = true
   vim.bo[buf].filetype = "prompt"
+  -- Native completion can emit TextChangedI again after the menu closes.
+  local completed_tick
+  api.nvim_create_autocmd("CompleteDone", {
+    buffer = buf,
+    callback = function() completed_tick = api.nvim_buf_get_changedtick(buf) end,
+  })
+  api.nvim_create_autocmd("TextChangedI", {
+    buffer = buf,
+    callback = function()
+      if completed_tick == api.nvim_buf_get_changedtick(buf) then return end
+      local prefix = api.nvim_get_current_line():sub(1, vim.fn.col(".") - 1):match("@[%w_]*$")
+      if not prefix then return end
+      local items = vim.tbl_filter(function(name) return vim.startswith(name, prefix) end, placeholder_names)
+      if #items > 0 then vim.fn.complete(vim.fn.col(".") - #prefix, items) end
+    end,
+  })
 
   if default then
     api.nvim_buf_set_lines(buf, 0, -1, false, { default })
@@ -273,16 +291,12 @@ function M.ask(default)
     api.nvim_buf_clear_namespace(buf, placeholder_ns, 0, -1)
     local lines = api.nvim_buf_get_lines(buf, 0, -1, false)
     for i, line in ipairs(lines) do
-      for _, name in ipairs(placeholder_names) do
-        local start = 1
-        while true do
-          local s, e = line:find(name, start, true)
-          if not s then break end
+      for s, name, e in line:gmatch("()(" .. placeholder_pattern .. ")()") do
+        if M.contexts[name] then
           api.nvim_buf_set_extmark(buf, placeholder_ns, i - 1, s - 1, {
-            end_col = e,
+            end_col = e - 1,
             hl_group = hl_placeholder,
           })
-          start = e + 1
         end
       end
     end
@@ -342,7 +356,11 @@ function M.ask(default)
   end
 
   local kopts = { buf = buf, silent = true }
-  vim.keymap.set("i", "<CR>", submit, kopts)
+  vim.keymap.set("i", "<CR>", function()
+    if vim.fn.pumvisible() == 1 then return "<C-y>" end
+    vim.schedule(submit)
+    return ""
+  end, { buf = buf, expr = true })
   vim.keymap.set("n", "<CR>", submit, kopts)
   vim.keymap.set("n", "q", close, kopts)
   vim.keymap.set("n", "<Esc>", close, kopts)

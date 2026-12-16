@@ -8,6 +8,9 @@ local state = os.getenv("XDG_STATE_HOME") or "~/.local/state"
 rex.set("resume.trust.nvim", {
 	command = { "nvim", "-S", rex.match.under(state .. "/nvim/osc7577") },
 })
+rex.set("resume.trust.nvim-lab", {
+	command = { "nvim-lab", "-S", rex.match.under(state .. "/nvim-lab/osc7577") },
+})
 
 -- TODO: replace the focus-history workaround with a native last-session action (see TECH_DEBT.md).
 rex.action({

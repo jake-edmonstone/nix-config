@@ -1,87 +1,62 @@
-return {
-  { "folke/flash.nvim", enabled = false },
+if vim.env.TERM_PROGRAM == "rex" then
+  -- TODO: remove once Snacks recognizes Rex (see TECH_DEBT.md).
+  vim.env.SNACKS_GHOSTTY = "true"
+end
+require("snacks").setup({
+  image = { enabled = true },
+  picker = { enabled = true, hidden = true, win = { preview = { wo = { wrap = true } } } },
+  styles = { win = { border = "rounded" }, lazygit = { border = "rounded" } },
+})
 
-  {
-    "nvim-treesitter/nvim-treesitter-context",
-    opts = { max_lines = 0 }, -- No context-height limit.
+require("mini.icons").setup()
+MiniIcons.mock_nvim_web_devicons()
+require("plugins.bars")
+require("mini.diff").setup({
+  mappings = { textobject = "ih" },
+  view = { style = "sign", signs = { add = "▎", change = "▎", delete = "" } },
+})
+require("mini.git").setup()
+local ai = require("mini.ai")
+ai.setup({
+  mappings = { around_next = "", inside_next = "" },
+  n_lines = 500,
+  custom_textobjects = {
+    f = ai.gen_spec.treesitter({ a = "@function.outer", i = "@function.inner" }),
+    c = ai.gen_spec.treesitter({ a = "@class.outer", i = "@class.inner" }),
+    o = ai.gen_spec.treesitter({
+      a = { "@block.outer", "@conditional.outer", "@loop.outer" },
+      i = { "@block.inner", "@conditional.inner", "@loop.inner" },
+    }),
+    u = ai.gen_spec.function_call(),
+    U = ai.gen_spec.function_call({ name_pattern = "[%w_]" }),
+    d = { "%f[%d]%d+" },
   },
-
-  {
-    "nvim-mini/mini.ai",
-    opts = {
-      mappings = {
-        around_next = "", -- free an for builtin treesitter node selection
-        inside_next = "", -- free in for builtin treesitter node selection
-      },
-    },
+})
+require("mini.surround").setup({
+  mappings = {
+    add = "gsa",
+    delete = "gsd",
+    find = "gsf",
+    find_left = "gsF",
+    highlight = "gsh",
+    replace = "gsr",
   },
-
-  {
-    "folke/noice.nvim",
-    opts = { presets = { lsp_doc_border = true } },
-  },
-
-  {
-    "folke/snacks.nvim",
-    init = function()
-      -- TODO: remove once Snacks recognizes Rex's Kitty graphics and placeholders.
-      -- Use the documented detection override; see TECH_DEBT.md.
-      if vim.env.TERM_PROGRAM == "rex" then
-        vim.env.SNACKS_GHOSTTY = "true"
-      end
-    end,
-    opts = {
-      explorer = { enabled = false },
-      -- Inline image rendering (PDF / LaTeX / Mermaid / raster) via Kitty
-      -- graphics. `needs_setup = true` in Snacks.image, so this opt-in is
-      -- required. Render dependencies are managed by Nix; magick and gs remain
-      -- global CLIs, while tectonic and mmdc are on Neovim's wrapper PATH.
-      image = { enabled = true },
-      styles = {
-        win = { border = "rounded" },
-        news = { border = "rounded" },
-        lazygit = { border = "rounded" },
-      },
-      picker = {
-        win = { preview = { wo = { wrap = true } } },
-        sources = {
-          files = { hidden = true },
-          explorer = { layout = { layout = { position = "right" } } },
-        },
-        layout = { preset = "default" },
-        hidden = true,
-      },
-    },
-  },
-
-  {
-    "pwntester/octo.nvim",
-    opts = { use_local_fs = true },
-  },
-
-  {
-    "nvim-lualine/lualine.nvim",
-    opts = function(_, opts)
-      opts.options.component_separators = { left = "", right = "" } -- pipe separator character: │
-      opts.options.section_separators = ""
-      opts.sections.lualine_c = {
-        { "diagnostics" },
-        { "filetype", icon_only = true, separator = "", padding = { left = 1, right = 0 } },
-        { LazyVim.lualine.pretty_path({ modified_sign = " ●", modified_hl = "LualineModified" }) },
-      }
-      table.insert(opts.sections.lualine_x, { "lsp_status" })
-      opts.sections.lualine_z = {}
-    end,
-  },
-
-  {
-    "nvim-mini/mini.diff",
-    opts = { mappings = { textobject = "ih" } },
-    keys = {
-      { "<leader>ghs", "ghih", remap = true, desc = "Stage Hunk" },
-      { "<leader>ghr", "gHih", remap = true, desc = "Reset Hunk" },
-      { "<leader>ghs", "gh", mode = "x", remap = true, desc = "Stage Selection" },
-      { "<leader>ghr", "gH", mode = "x", remap = true, desc = "Reset Selection" },
-    },
-  },
-}
+})
+vim.keymap.set("n", "gsn", MiniSurround.update_n_lines, { desc = "Change surround search range" })
+require("mini.pairs").setup()
+require("todo-comments").setup()
+require("trouble").setup()
+local wk = require("which-key")
+wk.setup()
+for key, name in pairs({
+  a = "AI",
+  b = "Buffers",
+  c = "Code",
+  f = "Files",
+  g = "Git",
+  s = "Search",
+  u = "UI",
+  x = "Trouble",
+}) do
+  wk.add({ { "<leader>" .. key, group = name } })
+end

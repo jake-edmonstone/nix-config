@@ -1,21 +1,11 @@
--- Clear native multicursors before using the usual right-window navigation.
-vim.keymap.set("n", "<C-l>", function()
-  local ns = vim.api.nvim_get_namespaces()["nvim.multicursor"]
-  if ns and #vim.api.nvim_buf_get_extmarks(0, ns, 0, -1, { limit = 1 }) > 0 then
-    vim.api.nvim_buf_clear_namespace(0, ns, 0, -1)
-  else
-    vim.cmd.wincmd("l")
-  end
-end, { silent = true, desc = "Clear multicursors or navigate right" })
-
 -- move cursor back after yank in visual mode
-vim.keymap.set("v", "y", "ygv<Esc>", { silent = true, desc = "Yank without moving cursor" })
+vim.keymap.set("x", "y", "ygv<Esc>", { silent = true, desc = "Yank without moving cursor" })
 
 -- make changing in any mode not replace register
 vim.keymap.set("n", "c", '"_c', { silent = true, desc = "Change (black hole)" })
-vim.keymap.set("v", "c", '"_c', { silent = true, desc = "Change (black hole)" })
+vim.keymap.set("x", "c", '"_c', { silent = true, desc = "Change (black hole)" })
 vim.keymap.set("n", "C", '"_C', { silent = true, desc = "Change to EOL (black hole)" })
-vim.keymap.set("v", "C", '"_C', { silent = true, desc = "Change to EOL (black hole)" })
+vim.keymap.set("x", "C", '"_C', { silent = true, desc = "Change to EOL (black hole)" })
 vim.keymap.set("n", "x", '"_x', { silent = true, desc = "Delete char (black hole)" })
 vim.keymap.set("n", "X", '"_X', { silent = true, desc = "Backspace (black hole)" })
 
@@ -58,18 +48,14 @@ vim.keymap.set("n", "<leader>sF", function()
   Snacks.picker.grep({ cwd = vim.fs.dirname(vim.api.nvim_buf_get_name(0)) })
 end, { desc = "Search current file directory" })
 
-vim.keymap.set("v", "<leader><space>", function()
+vim.keymap.set("x", "<leader><space>", function()
   Snacks.picker.files({ pattern = Snacks.picker.util.visual().text })
 end, { desc = "Find files (selection)" })
 
-vim.keymap.set("v", "<leader>ff", function()
-  Snacks.picker.files({ pattern = Snacks.picker.util.visual().text })
-end, { desc = "Find files (selection)" })
-
-vim.keymap.set("v", "<leader>sg", function()
+vim.keymap.set("x", "<leader>sg", function()
   Snacks.picker.grep({ search = Snacks.picker.util.visual().text })
 end, { desc = "Grep (selection)" })
 
-vim.keymap.set("v", "<leader>sF", function()
+vim.keymap.set("x", "<leader>sF", function()
   Snacks.picker.grep({ search = Snacks.picker.util.visual().text, cwd = vim.fs.dirname(vim.api.nvim_buf_get_name(0)) })
 end, { desc = "Search current file directory (selection)" })

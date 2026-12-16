@@ -112,7 +112,7 @@ local function parseGitStatus(content)
 
       -- In porcelain -z output, rename/copy records are followed by the old
       -- path as a second NUL-delimited field. The first path is the destination.
-      if status:sub(1, 1) == "R" or status:sub(1, 1) == "C" then
+      if status:find("[RC]") then
         local oldPathEnd = content:find("\0", offset, true)
         if not oldPathEnd then
           break
@@ -125,19 +125,21 @@ local function parseGitStatus(content)
   return { statusMap = gitStatusMap, untrackedDirs = untrackedDirs, directoryStates = directoryStates }
 end
 
+-- The first entry may itself be a nested checkout.
+local function bufferRoot(buf_id)
+  local entry = require("mini.files").get_fs_entry(buf_id, 1)
+  return entry and vim.fs.root(vim.fs.dirname(entry.path), ".git")
+end
+
 local function updateMiniWithGit(buf_id, cwd, gitStatus)
   vim.schedule(function()
-    if not api.nvim_buf_is_valid(buf_id) then
+    local cached = gitStatusCache[cwd]
+    if not cached or cached.status ~= gitStatus or not api.nvim_buf_is_loaded(buf_id) then
       return
     end
 
     local MiniFiles = require("mini.files")
-    local firstEntry = MiniFiles.get_fs_entry(buf_id, 1)
-    if not firstEntry then
-      return
-    end
-    local currentRoot = vim.fs.root(firstEntry.path, ".git")
-    if not currentRoot or vim.fs.normalize(currentRoot) ~= vim.fs.normalize(cwd) then
+    if bufferRoot(buf_id) ~= cwd then
       return
     end
 
@@ -221,16 +223,11 @@ local function updateMiniWithGit(buf_id, cwd, gitStatus)
 end
 
 local function updateGitStatus(buf_id)
-  if api.nvim_buf_is_valid(buf_id) then
-    api.nvim_buf_clear_namespace(buf_id, ns, 0, -1)
-  end
-
-  local MiniFiles = require("mini.files")
-  local entry = MiniFiles.get_fs_entry(buf_id, 1)
-  if not entry then
+  if not api.nvim_buf_is_loaded(buf_id) then
     return
   end
-  local cwd = vim.fs.root(entry.path, ".git")
+  api.nvim_buf_clear_namespace(buf_id, ns, 0, -1)
+  local cwd = bufferRoot(buf_id)
   if not cwd then
     return
   end
@@ -242,11 +239,11 @@ local function updateGitStatus(buf_id)
   end
 
   if pendingFetches[cwd] then
-    table.insert(pendingFetches[cwd], buf_id)
+    pendingFetches[cwd][buf_id] = true
     return
   end
 
-  local waiting = { buf_id }
+  local waiting = { [buf_id] = true }
   pendingFetches[cwd] = waiting
   fetchGitStatus(cwd, function(content)
     -- Cache invalidation replaces pendingFetches. An older callback must not
@@ -261,7 +258,7 @@ local function updateGitStatus(buf_id)
 
     local status = parseGitStatus(content)
     gitStatusCache[cwd] = { time = os.time(), status = status }
-    for _, waitingBuf in ipairs(waiting) do
+    for waitingBuf in pairs(waiting) do
       updateMiniWithGit(waitingBuf, cwd, status)
     end
   end)

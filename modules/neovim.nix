@@ -7,6 +7,79 @@
 
 let
   theme = import ../theme.nix;
+  nvim = config.programs.neovim;
+  optionalPlugin = plugin: {
+    inherit plugin;
+    optional = true;
+  };
+  lab = pkgs.wrapNeovimUnstable nvim.package {
+    wrapRc = false;
+    wrapperArgs = [
+      "--prefix"
+      "PATH"
+      ":"
+      (lib.makeBinPath (nvim.extraPackages ++ [ pkgs.typescript-language-server ]))
+    ];
+    plugins = with pkgs.vimPlugins; [
+      mini-nvim
+      snacks-nvim
+      which-key-nvim
+      trouble-nvim
+      todo-comments-nvim
+      dracula-nvim
+      catppuccin-nvim
+      nvim-lspconfig
+      conform-nvim
+      autolist-nvim
+      (optionalPlugin lean-nvim)
+      (optionalPlugin render-markdown-nvim)
+      (optionalPlugin typst-preview-nvim)
+      (optionalPlugin nvim-ts-autotag)
+      nvim-treesitter-context
+      nvim-treesitter-textobjects
+      (nvim-treesitter.withPlugins (
+        p: with p; [
+          bash
+          c
+          cpp
+          css
+          diff
+          fish
+          git_config
+          git_rebase
+          gitattributes
+          gitcommit
+          gitignore
+          html
+          javascript
+          jsdoc
+          json
+          json5
+          latex
+          lua
+          luadoc
+          luap
+          markdown
+          markdown_inline
+          nix
+          python
+          query
+          regex
+          scss
+          svelte
+          toml
+          tsx
+          typescript
+          typst
+          vim
+          vimdoc
+          vue
+          xml
+          yaml
+        ]
+      ))
+    ];
+  };
 in
 
 {
@@ -71,5 +144,10 @@ in
 
   xdg.configFile."nvim-lab".source =
     config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/nix-config/config/nvim-lab";
-  programs.fish.shellAliases.nvim-lab = "NVIM_APPNAME=nvim-lab nvim";
+  home.packages = [
+    (pkgs.writeShellScriptBin "nvim-lab" ''
+      export NVIM_APPNAME=nvim-lab
+      exec ${lab}/bin/nvim --cmd "luafile ${pkgs.writeText "lab-theme.lua" nvim.initLua}" "$@"
+    '')
+  ];
 }

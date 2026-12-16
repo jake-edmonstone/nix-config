@@ -8,6 +8,7 @@ PYTHONDONTWRITEBYTECODE=1 python -m unittest discover -s tests -p 'test_*.py' -v
 NVIM_LOG_FILE=/tmp/nvim-upstream-test.log nvim --clean --headless -i NONE -n -l tests/test_nvim_upstream.lua "$PWD"
 NVIM_LOG_FILE=/tmp/nvim-mini-files-test.log nvim --clean --headless -i NONE -n -l tests/test_mini_files_git.lua "$PWD"
 NVIM_LOG_FILE=/tmp/nvim-navigation-test.log nvim --headless -i NONE -n '+luafile tests/test_nvim_windows.lua'
+XDG_STATE_HOME="$(mktemp -d)" NVIM_LOG_FILE=/tmp/nvim-lab-test.log nvim-lab --headless -i NONE -n '+luafile tests/test_nvim_lab.lua'
 ```
 
 The Python tests check Fish's limit handling, the empty-course safety guard,
