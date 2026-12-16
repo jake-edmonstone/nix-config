@@ -49,7 +49,7 @@ A separate [large-image rendering bug](https://discord.com/channels/154679788900
 was marked completed on 2026-11-03.
 
 - Temporary code: the Snacks plugin `init` in
-  `config/nvim/lua/plugins/editor.lua` sets `SNACKS_GHOSTTY=true` only when
+  `config/nvim/lua/config/ui.lua` and `config/nvim-old/lua/plugins/editor.lua` set `SNACKS_GHOSTTY=true` only when
   `TERM_PROGRAM=rex`. This is the
   [documented environment-detection override](https://github.com/folke/snacks.nvim/blob/main/docs/image.md),
   applied inside Neovim, not a global change to terminal identity. It selects
@@ -128,7 +128,7 @@ The issue discussion points to work after 0.13, not a release commitment.
 The related [terminal-state PR](https://github.com/neovim/neovim/pull/41399)
 does not replace the local OSC 7577 bridge.
 
-`config/nvim/lua/config/rex_resume.lua` writes private, per-instance layout
+Both `config/nvim/lua/config/rex_resume.lua` and its `nvim-old` counterpart write private, per-instance layout
 snapshots under Neovim's state directory and reports `nvim -S <snapshot>`.
 `config/rex/init.lua` trusts only that command with a path under
 `~/.local/state/nvim/osc7577` (or the equivalent under `XDG_STATE_HOME`).

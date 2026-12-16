@@ -168,7 +168,7 @@ return function(b)
   end)
   if not vim.deep_equal(lines, api.nvim_buf_get_lines(buf, 0, -1, false)) then restore() end
   api.nvim_win_set_cursor(0, cursor)
-  if vim.env.BENCH_MODE == "lab" then
+  if vim.env.BENCH_MODE == "nvim" then
     local tab = assert(vim.fn.maparg("<Tab>", "i", false, true).callback)
     local items = {}
     for i = 1, 1000 do items[i] = "candidate" .. i end

@@ -1,17 +1,17 @@
 local root = assert(arg[1])
 local api = vim.api
 local lazy = vim.fn.stdpath("data") .. "/lazy/"
-vim.opt.runtimepath:append(root .. "/config/nvim")
+vim.opt.runtimepath:append(root .. "/config/nvim-old")
 for _, plugin in ipairs({ "blink.cmp", "LuaSnip" }) do
   vim.opt.runtimepath:append(lazy .. plugin)
 end
 
 local ssh = vim.env.SSH_TTY
 vim.env.SSH_TTY = nil
-dofile(root .. "/config/nvim/lua/config/options.lua")
+dofile(root .. "/config/nvim-old/lua/config/options.lua")
 assert(vim.g.clipboard == nil)
 vim.env.SSH_TTY = "/dev/pts/test"
-dofile(root .. "/config/nvim/lua/config/options.lua")
+dofile(root .. "/config/nvim-old/lua/config/options.lua")
 assert(vim.g.clipboard == "osc52")
 assert(vim.fn["provider#clipboard#Executable"]() == "OSC 52")
 vim.env.SSH_TTY = ssh
@@ -25,7 +25,7 @@ api.nvim_win_set_cursor(0, { 1, 5 })
 vim.cmd.normal("Z")
 assert(api.nvim_get_current_line() == "Some " .. suggestion .. " here.")
 
-local completion = dofile(root .. "/config/nvim/lua/plugins/completion.lua")
+local completion = dofile(root .. "/config/nvim-old/lua/plugins/completion.lua")
 local keymap = completion[2].opts.keymap
 assert(vim.deep_equal(keymap["<C-l>"], { "snippet_forward", "fallback" }))
 assert(vim.deep_equal(keymap["<C-h>"], { "snippet_backward", "fallback" }))
@@ -50,7 +50,7 @@ assert(vim.wait(1000, function()
 end))
 luasnip.unlink_current()
 
-local specs = dofile(root .. "/config/nvim/lua/plugins/editor.lua")
+local specs = dofile(root .. "/config/nvim-old/lua/plugins/editor.lua")
 for _, spec in ipairs(specs) do
   if spec[1] == "nvim-treesitter/nvim-treesitter-context" then
     assert(spec.opts.max_lines == 0)

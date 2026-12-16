@@ -1,7 +1,7 @@
 -- TODO: remove when native Neovim OSC 7577 support replaces this (neovim/neovim#42995).
 local token = vim.env.OSC7577_TOKEN
 vim.env.OSC7577_TOKEN = nil
-if #token < 22 or #token > 64 or not token:match("^[A-Za-z0-9_-]+$") then
+if not token or #token < 22 or #token > 64 or not token:match("^[A-Za-z0-9_-]+$") then
   return
 end
 
@@ -41,7 +41,7 @@ local function save()
   end
   vim.fn.mkdir(dir, "p", 448) -- 0700
   local info = uv.fs_lstat(dir)
-  if not info or info.type ~= "directory" or bit.band(info.mode, 63) ~= 0 then
+  if not info or info.type ~= "directory" or info.uid ~= uv.getuid() or bit.band(info.mode, 63) ~= 0 then
     return
   end
   local fd, tmp = uv.fs_mkstemp(dir .. "/snapshot-XXXXXX")
@@ -50,7 +50,7 @@ local function save()
   end
   uv.fs_close(fd)
 
-  -- Keep Persistence's project session separate and never restart terminal jobs.
+  -- Exclude terminal jobs without changing the user's session settings.
   local session, options = vim.v.this_session, vim.o.sessionoptions
   vim.o.sessionoptions = "blank,buffers,curdir,folds,tabpages,winsize"
   local ok = pcall(vim.cmd, "silent noautocmd mksession! " .. vim.fn.fnameescape(tmp))

@@ -1,7 +1,7 @@
--- Run with nvim-lab and a temporary XDG_STATE_HOME (see tests/README.md).
+-- Run with nvim and a temporary XDG_STATE_HOME (see tests/README.md).
 local api = vim.api
 local function check()
-	assert(vim.env.NVIM_APPNAME == "nvim-lab" and not package.loaded.lazy)
+	assert(vim.fn.fnamemodify(vim.fn.stdpath("config"), ":t") == "nvim" and not package.loaded.lazy)
 	vim.bo.filetype = "xml"
 	assert(vim.bo.shiftwidth == 4 and vim.bo.tabstop == 4 and vim.bo.softtabstop == 4)
 	vim.bo.filetype = "text"
@@ -56,7 +56,7 @@ local function check()
 	vim.cmd.enew()
 	assert(tabs.tabline():find("MiniTablineModifiedHidden"))
 	assert(tabs.tabline():find("LabSeparator#▏%%#MiniTablineModifiedHidden#"))
-	local ns = api.nvim_create_namespace("lab-test")
+	local ns = api.nvim_create_namespace("nvim-test")
 	vim.diagnostic.set(ns, typst, {
 		{ lnum = 0, col = 0, message = "error", severity = vim.diagnostic.severity.ERROR },
 		{ lnum = 0, col = 0, message = "warning", severity = vim.diagnostic.severity.WARN },
@@ -79,7 +79,7 @@ local function check()
 	assert(vim.fn.exists(":MyTable") == 0 and vim.fn.maparg("$", "i") == "")
 	vim.cmd.edit(vim.fn.tempname() .. ".html")
 	assert(package.loaded["nvim-ts-autotag"])
-	print("PASS: lab mappings, deferred plugins, Typst commands, tabline and statusline")
+	print("PASS: nvim mappings, deferred plugins, Typst commands, tabline and statusline")
 end
 
 local ok, err = xpcall(check, debug.traceback)

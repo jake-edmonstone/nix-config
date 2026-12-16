@@ -21,7 +21,7 @@ in
           name = lib.mkDefault "jake-edmonstone";
           email = lib.mkDefault "jbedmonstone@gmail.com";
         };
-        # core.editor is unset: programs.neovim.defaultEditor = true already sets
+        # core.editor is unset: modules/neovim.nix already sets
         # EDITOR=nvim, and git falls back to $EDITOR when core.editor is unset.
         pull.rebase = true;
         merge.conflictstyle = "zdiff3";

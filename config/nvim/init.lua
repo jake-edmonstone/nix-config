@@ -1,10 +1,29 @@
--- Enable the Neovim Lua bytecode cache before lazy.nvim boots. lazy.nvim also
--- calls this inside its own setup (lazy/init.lua — Cache.enable()), but by then
--- config/lazy.lua and a few of lazy.nvim's own top-level files have already
--- parsed through the default loader. Doing it here caches those too.
--- Measured delta on this config: ~0.4 ms on warm startup (2% of ~19 ms total).
 vim.loader.enable()
 if vim.env.TERM_PROGRAM == "rex" and vim.env.OSC7577_TOKEN then
   require("config.rex_resume")
 end
-require("config.lazy")
+
+-- Ignore parsers and plugins installed outside Nix.
+local site = vim.fn.stdpath("data") .. "/site"
+for _, opt in ipairs({ vim.opt.rtp, vim.opt.packpath }) do
+  opt:remove({ site, site .. "/after" })
+end
+vim.g.mapleader = " "
+vim.g.maplocalleader = "\\"
+-- mini.files handles directory buffers.
+vim.g.loaded_netrwPlugin = 1
+vim.g.loaded_nvim_dir_plugin = true
+
+require("config.options")
+require("config.autocmds")
+require("config.colorscheme")
+require("config.ui")
+require("config.tabline")
+require("config.statusline")
+require("config.editor")
+require("config.files")
+require("config.completion")
+require("config.lsp")
+require("config.treesitter")
+require("config.formatting")
+require("config.keymaps")

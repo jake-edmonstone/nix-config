@@ -17,7 +17,6 @@ vim.api.nvim_create_autocmd({ "BufReadPre", "BufNewFile", "StdinReadPre" }, {
   end,
 })
 
-vim.filetype.add({ extension = { lean = "lean" } })
 vim.api.nvim_create_autocmd({ "BufReadPre", "BufNewFile" }, {
   pattern = "*.lean",
   once = true,

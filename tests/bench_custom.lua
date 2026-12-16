@@ -115,7 +115,7 @@ return function(b)
   end
 
   fixture("markdown.first_render", "main.md", "markdown", function(buf)
-    if vim.env.BENCH_MODE == "lab" then vim.cmd("packadd! render-markdown.nvim") end
+    if vim.env.BENCH_MODE == "nvim" then vim.cmd("packadd! render-markdown.nvim") end
     local markdown = require("render-markdown")
     if not markdown.initialized then markdown.setup({ latex = { enabled = false } }) end
     local render = require("render-markdown.api").render

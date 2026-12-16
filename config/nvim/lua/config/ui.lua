@@ -8,6 +8,7 @@ if vim.env.TERM_PROGRAM == "rex" then
   vim.env.SNACKS_GHOSTTY = "true"
 end
 require("snacks").setup({
+  bigfile = { enabled = true },
   image = { enabled = true },
   picker = {
     enabled = true,

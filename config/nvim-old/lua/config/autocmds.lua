@@ -37,3 +37,12 @@ vim.api.nvim_create_autocmd("FileType", {
     vim.keymap.set("n", "q", "<cmd>close<cr>", { buf = args.buf, silent = true })
   end,
 })
+
+-- Disable LSP logging (deferred to avoid loading vim.lsp at startup)
+vim.api.nvim_create_autocmd("LspAttach", {
+  group = augroup,
+  once = true,
+  callback = function()
+    vim.lsp.log.set_level("off")
+  end,
+})

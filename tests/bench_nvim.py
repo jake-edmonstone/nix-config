@@ -1,4 +1,4 @@
-"""Compare nvim-lab, installed LazyVim and clean Neovim in disposable PTYs."""
+"""Compare nvim, installed LazyVim and clean Neovim in disposable PTYs."""
 import argparse
 import fcntl
 import struct
@@ -62,22 +62,22 @@ def fixture(path):
         (path / name).write_text(body)
 
 
-def prepare(root, mode, source):
+def prepare(root, mode):
     base = root / mode
     base.mkdir()
     fixture(base / "project")
     if mode == "clean":
         return
-    name = "nvim" if mode == "prod" else "nvim-lab"
+    name = mode
     cfg = base / "config" / name
-    shutil.copytree(source if mode != "prod" else ROOT / "config/nvim", cfg)
-    if mode == "prod":
-        data = Path(os.getenv("XDG_DATA_HOME", Path.home() / ".local/share")) / "nvim"
+    shutil.copytree(ROOT / "config" / name, cfg)
+    if mode == "nvim-old":
+        data = Path(os.getenv("XDG_DATA_HOME", Path.home() / ".local/share")) / name
         for pkg in ("lazy.nvim", "LazyVim"):
             if not (data / "lazy" / pkg).is_dir():
                 raise SystemExit(f"Missing installed {pkg}; refusing to bootstrap")
         for sub in ("lazy", "site"):
-            shutil.copytree(data / sub, base / "data/nvim" / sub, symlinks=True)
+            shutil.copytree(data / sub, base / "data" / name / sub, symlinks=True)
         lazy = cfg / "lua/config/lazy.lua"
         lazy.write_text(lazy.read_text().replace("install = { colorscheme", "install = { missing = false, colorscheme"))
 
@@ -98,7 +98,7 @@ def trial(base, suite, file, n, cold):
                BENCH_N=str(n), BENCH_OUT=str(out), BENCH_DIR=str(HERE),
                NVIM_LOG_FILE=str(base / "nvim.log"), TERM="xterm-256color",
                GIT_TERMINAL_PROMPT="0", GIT_ALLOW_PROTOCOL="file")
-    cmd = ["nvim-lab"] if mode == "lab" else ["nvim"]
+    cmd = ["nvim-old"] if mode == "nvim-old" else ["nvim"]
     if mode == "clean":
         cmd.append("--clean")
     cmd += ["-n", "-i", "NONE", "--cmd", "lua dofile(vim.env.BENCH_DIR .. '/bench_driver.lua')"]
@@ -160,7 +160,7 @@ def report(data, previous):
     for label, doc in (("before", previous), ("", data)):
         for row in doc.get("runs", []):
             mode = row["mode"]
-            if label and mode != "lab":
+            if label and mode not in ("nvim", "lab"):
                 continue
             for key, values in row["metrics"].items():
                 groups.setdefault(key, {}).setdefault(label or mode, []).extend(values)
@@ -181,15 +181,15 @@ def main():
     p.add_argument("--runs", type=int)
     p.add_argument("--compare", type=Path)
     p.add_argument("--output", type=Path)
-    p.add_argument("--modes", nargs="+", choices=["clean", "prod", "lab"],
-                   default=["clean", "prod", "lab"])
+    p.add_argument("--modes", nargs="+", choices=["clean", "nvim-old", "nvim"],
+                   default=["clean", "nvim-old", "nvim"])
     args = p.parse_args()
     previous = json.loads(args.compare.read_text()) if args.compare else {}
     root = Path(tempfile.mkdtemp(prefix="nvim-bench-", dir="/tmp"))
     output = args.output or root / "results.json"
     print("Workspace:", root, "Report:", output, flush=True)
     for mode in args.modes:
-        prepare(root, mode, ROOT / "config/nvim-lab")
+        prepare(root, mode)
     data = dict(modes=args.modes, platform=platform.platform(), size=SIZE, quick=args.quick,
                 revision=subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
                 runs=[], errors=[])

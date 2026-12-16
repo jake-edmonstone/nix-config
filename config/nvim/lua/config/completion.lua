@@ -4,7 +4,7 @@ vim.o.pummaxwidth = 60
 vim.o.completeitemalign = "kind,abbr,menu"
 
 -- MiniIcons.tweak_lsp_kind() would also replace document symbol names.
-local kinds = vim.lsp.protocol.CompletionItemKind
+local kinds = require("vim.lsp.protocol").CompletionItemKind
 for id, name in pairs(kinds) do
   if type(id) == "number" then
     kinds[id] = MiniIcons.get("lsp", name)

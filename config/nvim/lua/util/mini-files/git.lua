@@ -2,7 +2,7 @@
 
 local api = vim.api
 local ns = api.nvim_create_namespace("mini_files_git")
-local function setHighlights()
+local function set_highlights()
   local palette = vim.g.theme
   api.nvim_set_hl(0, "MiniFilesGitNormal", { fg = palette.foreground })
   api.nvim_set_hl(0, "MiniFilesGitStaged", { fg = palette.green })
@@ -11,22 +11,22 @@ local function setHighlights()
   api.nvim_set_hl(0, "MiniFilesGitIgnored", { fg = palette.comment })
 end
 
-local gitStatusCache = {}
-local pendingFetches = {}
-local cacheTimeout = 10
+local git_status_cache = {}
+local pending_fetches = {}
+local cache_timeout = 10
 
 local function staging(status)
   local index = status:sub(1, 1)
   return index ~= " " and index ~= "U" and index ~= "?", status:sub(2, 2) ~= " "
 end
 
-local function filenameHighlight(status, directoryState)
+local function filename_highlight(status, directory_state)
   if status == "!!" then
     return "MiniFilesGitIgnored"
   end
   local staged, unstaged = staging(status)
-  if directoryState then
-    staged, unstaged = directoryState.staged, directoryState.unstaged
+  if directory_state then
+    staged, unstaged = directory_state.staged, directory_state.unstaged
   end
   if staged then
     return unstaged and "MiniFilesGitMixed" or "MiniFilesGitStaged"
@@ -34,7 +34,7 @@ local function filenameHighlight(status, directoryState)
   return "MiniFilesGitNormal"
 end
 
-local statusPriority = {
+local status_priority = {
   ["UU"] = 6,
   ["UA"] = 6,
   ["U "] = 6,
@@ -53,7 +53,7 @@ local statusPriority = {
   ["D "] = 1,
 }
 
-local function fetchGitStatus(cwd, callback)
+local function fetch_git_status(cwd, callback)
   vim.system(
     { "git", "--no-optional-locks", "status", "--ignored", "--porcelain=v1", "-z" },
     { cwd = cwd },
@@ -63,38 +63,38 @@ local function fetchGitStatus(cwd, callback)
   )
 end
 
-local function addStatus(gitStatusMap, untrackedDirs, directoryStates, status, filePath)
-  local isUntrackedDir = status == "??" and filePath:sub(-1) == "/"
-  filePath = filePath:gsub("/$", "")
-  if isUntrackedDir then
-    untrackedDirs[filePath] = true
+local function add_status(git_status_map, untracked_dirs, directory_states, status, file_path)
+  local is_untracked_dir = status == "??" and file_path:sub(-1) == "/"
+  file_path = file_path:gsub("/$", "")
+  if is_untracked_dir then
+    untracked_dirs[file_path] = true
   end
 
-  local parts = vim.split(filePath, "/", { plain = true })
-  gitStatusMap[filePath] = status
+  local parts = vim.split(file_path, "/", { plain = true })
+  git_status_map[file_path] = status
 
   if status == "!!" then
     return
   end
-  local priority = statusPriority[status] or 0
+  local priority = status_priority[status] or 0
   local staged, unstaged = staging(status)
   for i = 1, #parts - 1 do
-    local currentKey = table.concat(parts, "/", 1, i)
-    local state = directoryStates[currentKey] or { staged = false, unstaged = false }
+    local current_key = table.concat(parts, "/", 1, i)
+    local state = directory_states[current_key] or { staged = false, unstaged = false }
     state.staged = state.staged or staged
     state.unstaged = state.unstaged or unstaged
-    directoryStates[currentKey] = state
-    local existing = gitStatusMap[currentKey]
-    if not existing or (statusPriority[existing] or 0) < priority then
-      gitStatusMap[currentKey] = status
+    directory_states[current_key] = state
+    local existing = git_status_map[current_key]
+    if not existing or (status_priority[existing] or 0) < priority then
+      git_status_map[current_key] = status
     end
   end
 end
 
-local function parseGitStatus(content)
-  local gitStatusMap = {}
-  local untrackedDirs = {}
-  local directoryStates = {}
+local function parse_git_status(content)
+  local git_status_map = {}
+  local untracked_dirs = {}
+  local directory_states = {}
   local offset = 1
 
   while offset <= #content do
@@ -106,112 +106,118 @@ local function parseGitStatus(content)
     offset = terminator + 1
 
     local status = record:sub(1, 2)
-    local filePath = record:sub(4)
-    if #status == 2 and filePath ~= "" then
-      addStatus(gitStatusMap, untrackedDirs, directoryStates, status, filePath)
+    local file_path = record:sub(4)
+    if #status == 2 and file_path ~= "" then
+      add_status(git_status_map, untracked_dirs, directory_states, status, file_path)
 
       -- In porcelain -z output, rename/copy records are followed by the old
       -- path as a second NUL-delimited field. The first path is the destination.
-      if status:sub(1, 1) == "R" or status:sub(1, 1) == "C" then
-        local oldPathEnd = content:find("\0", offset, true)
-        if not oldPathEnd then
+      if status:find("[RC]") then
+        local old_path_end = content:find("\0", offset, true)
+        if not old_path_end then
           break
         end
-        offset = oldPathEnd + 1
+        offset = old_path_end + 1
       end
     end
   end
 
-  return { statusMap = gitStatusMap, untrackedDirs = untrackedDirs, directoryStates = directoryStates }
+  return { status_map = git_status_map, untracked_dirs = untracked_dirs, directory_states = directory_states }
 end
 
-local function updateMiniWithGit(buf_id, cwd, gitStatus)
+-- The first entry may itself be a nested checkout.
+local function buffer_root(buf_id)
+  local entry = require("mini.files").get_fs_entry(buf_id, 1)
+  return entry and vim.fs.root(vim.fs.dirname(entry.path), ".git")
+end
+
+local function update_mini_with_git(buf_id, cwd, git_status)
   vim.schedule(function()
-    if not api.nvim_buf_is_valid(buf_id) then
+    local cached = git_status_cache[cwd]
+    if not cached or cached.status ~= git_status or not api.nvim_buf_is_loaded(buf_id) then
       return
     end
 
     local MiniFiles = require("mini.files")
-    local firstEntry = MiniFiles.get_fs_entry(buf_id, 1)
-    if not firstEntry then
-      return
-    end
-    local currentRoot = vim.fs.root(firstEntry.path, ".git")
-    if not currentRoot or vim.fs.normalize(currentRoot) ~= vim.fs.normalize(cwd) then
+    if buffer_root(buf_id) ~= cwd then
       return
     end
 
     api.nvim_buf_clear_namespace(buf_id, ns, 0, -1)
-    local escapedCwd = vim.pesc(vim.fs.normalize(cwd))
-    local lines = api.nvim_buf_get_lines(buf_id, 0, -1, false)
-    local statusMapByPath = gitStatus.statusMap or {}
-    local untrackedDirs = gitStatus.untrackedDirs or {}
-    local directoryStates = gitStatus.directoryStates or {}
+    if not next(git_status.status_map) then
+      return
+    end
 
-    local rows, hasStatus = {}, false
+    local escaped_cwd = vim.pesc(vim.fs.normalize(cwd))
+    local lines = api.nvim_buf_get_lines(buf_id, 0, -1, false)
+    local status_map_by_path = git_status.status_map
+    local untracked_dirs = git_status.untracked_dirs or {}
+    local directory_states = git_status.directory_states or {}
+
+    local rows, has_status = {}, false
     for i, line in ipairs(lines) do
       local entry = MiniFiles.get_fs_entry(buf_id, i)
       if not entry then
         break
       end
 
-      local relativePath = entry.path:gsub("^" .. escapedCwd .. "/", "")
-      local status = statusMapByPath[relativePath]
+      local relative_path = entry.path:gsub("^" .. escaped_cwd .. "/", "")
+      local status = status_map_by_path[relative_path]
       if not status then
-        local parent = relativePath
+        local parent = relative_path
         while true do
           parent = parent:match("^(.+)/[^/]+$")
           if not parent then
             break
           end
-          if untrackedDirs[parent] then
+          if untracked_dirs[parent] then
             status = "??"
             break
           end
         end
       end
 
-      local _, prefixStart = line:find("^/%d+/")
-      local _, nameStart = line:find("^/%d+/.-/")
-      if prefixStart and nameStart then
-        hasStatus = hasStatus or status ~= nil
+      local _, prefix_start = line:find("^/%d+/")
+      local _, name_start = line:find("^/%d+/.-/")
+      if prefix_start and name_start then
+        has_status = has_status or status ~= nil
         rows[#rows + 1] = {
           index = i - 1,
-          prefixStart = prefixStart,
-          nameStart = nameStart,
-          endCol = #line,
+          prefix_start = prefix_start,
+          name_start = name_start,
+          end_col = #line,
           status = status,
-          directoryState = directoryStates[relativePath],
+          directory_state = directory_states[relative_path],
         }
       end
     end
-    if not hasStatus then
+    if not has_status then
       return
     end
 
     for _, row in ipairs(rows) do
       local status = row.status
-      local nameHighlight = status and filenameHighlight(status, row.directoryState) or "MiniFilesGitNormal"
+      local name_highlight = status and filename_highlight(status, row.directory_state) or "MiniFilesGitNormal"
       local code = status or "  "
       local first, second = code:sub(1, 1), code:sub(2, 2)
-      local firstHighlight = first == " " and nameHighlight or "MiniFilesGitStaged"
-      local secondHighlight = second == " " and nameHighlight or "MiniFilesGitUnstaged"
+      local first_highlight = first == " " and name_highlight or "MiniFilesGitStaged"
+      local second_highlight = second == " " and name_highlight or "MiniFilesGitUnstaged"
       if status == "??" then
-        firstHighlight = "MiniFilesGitUnstaged"
+        first_highlight = "MiniFilesGitUnstaged"
       elseif status == "!!" then
-        firstHighlight, secondHighlight = "MiniFilesGitIgnored", "MiniFilesGitIgnored"
+        first_highlight, second_highlight = "MiniFilesGitIgnored", "MiniFilesGitIgnored"
       end
-      api.nvim_buf_set_extmark(buf_id, ns, row.index, row.prefixStart, {
-        virt_text = { { first, firstHighlight }, { second, secondHighlight }, { " ", nameHighlight } },
+      api.nvim_buf_set_extmark(buf_id, ns, row.index, row.prefix_start, {
+        virt_text = { { first, first_highlight }, { second, second_highlight }, { " ", name_highlight } },
         virt_text_pos = "inline",
         hl_mode = "replace",
         right_gravity = false,
       })
 
       if status then
-        api.nvim_buf_set_extmark(buf_id, ns, row.index, row.nameStart, {
-          end_col = row.endCol,
-          hl_group = nameHighlight,
+        api.nvim_buf_set_extmark(buf_id, ns, row.index, row.name_start, {
+          end_col = row.end_col,
+          hl_group = name_highlight,
           priority = 4097,
           right_gravity = false,
         })
@@ -220,80 +226,75 @@ local function updateMiniWithGit(buf_id, cwd, gitStatus)
   end)
 end
 
-local function updateGitStatus(buf_id)
-  if api.nvim_buf_is_valid(buf_id) then
-    api.nvim_buf_clear_namespace(buf_id, ns, 0, -1)
-  end
-
-  local MiniFiles = require("mini.files")
-  local entry = MiniFiles.get_fs_entry(buf_id, 1)
-  if not entry then
+local function update_git_status(buf_id)
+  if not api.nvim_buf_is_loaded(buf_id) then
     return
   end
-  local cwd = vim.fs.root(entry.path, ".git")
+  api.nvim_buf_clear_namespace(buf_id, ns, 0, -1)
+  local cwd = buffer_root(buf_id)
   if not cwd then
     return
   end
 
-  local currentTime = os.time()
-  if gitStatusCache[cwd] and currentTime - gitStatusCache[cwd].time < cacheTimeout then
-    updateMiniWithGit(buf_id, cwd, gitStatusCache[cwd].status)
+  local current_time = os.time()
+  if git_status_cache[cwd] and current_time - git_status_cache[cwd].time < cache_timeout then
+    update_mini_with_git(buf_id, cwd, git_status_cache[cwd].status)
     return
   end
 
-  if pendingFetches[cwd] then
-    table.insert(pendingFetches[cwd], buf_id)
+  if pending_fetches[cwd] then
+    pending_fetches[cwd][buf_id] = true
     return
   end
 
-  local waiting = { buf_id }
-  pendingFetches[cwd] = waiting
-  fetchGitStatus(cwd, function(content)
-    -- Cache invalidation replaces pendingFetches. An older callback must not
+  local waiting = { [buf_id] = true }
+  pending_fetches[cwd] = waiting
+  fetch_git_status(cwd, function(content)
+    -- Cache invalidation replaces pending_fetches. An older callback must not
     -- consume a newer request's waiting buffers.
-    if pendingFetches[cwd] ~= waiting then
+    if pending_fetches[cwd] ~= waiting then
       return
     end
-    pendingFetches[cwd] = nil
+    pending_fetches[cwd] = nil
     if not content then
       return
     end
 
-    local status = parseGitStatus(content)
-    gitStatusCache[cwd] = { time = os.time(), status = status }
-    for _, waitingBuf in ipairs(waiting) do
-      updateMiniWithGit(waitingBuf, cwd, status)
+    local status = parse_git_status(content)
+    git_status_cache[cwd] = { time = os.time(), status = status }
+    for waiting_buf in pairs(waiting) do
+      update_mini_with_git(waiting_buf, cwd, status)
     end
   end)
 end
 
-local function clearCache()
-  gitStatusCache = {}
-  pendingFetches = {}
+local function clear_cache()
+  git_status_cache = {}
+  pending_fetches = {}
 end
 
 local M = {}
 
 function M.setup()
   local group = api.nvim_create_augroup("MiniFiles_git", { clear = true })
-  setHighlights()
+  set_highlights()
 
   api.nvim_create_autocmd("ColorScheme", {
     group = group,
-    callback = setHighlights,
+    callback = set_highlights,
   })
 
   api.nvim_create_autocmd("User", {
     group = group,
     pattern = "MiniFilesExplorerClose",
-    callback = clearCache,
+    callback = clear_cache,
   })
 
   api.nvim_create_autocmd("User", {
     group = group,
     pattern = "MiniFilesBufferUpdate",
     callback = function(args)
-      updateGitStatus(args.data.buf_id)
+      update_git_status(args.data.buf_id)
     end,
   })
 
@@ -306,7 +307,7 @@ function M.setup()
       "MiniFilesActionCopy",
       "MiniFilesActionMove",
     },
-    callback = clearCache,
+    callback = clear_cache,
   })
 end
 

@@ -2,10 +2,11 @@ vim.g.snacks_animate = false
 
 vim.o.autoread = true
 vim.o.winborder = "rounded"
-vim.o.pumborder = "rounded"
--- hide whitespace indicators (LazyVim enables list by default)
+vim.o.pumborder = "none"
+-- Hide whitespace indicators
 vim.o.list = false
 vim.o.number = true
+vim.o.numberwidth = 2
 vim.o.relativenumber = false
 vim.o.swapfile = false
 vim.o.clipboard = "unnamedplus"
@@ -21,7 +22,24 @@ end
 vim.o.guicursor =
   "n-v-c-sm:block-blinkwait700-blinkon400-blinkoff250,i-ci-ve:ver25-blinkwait700-blinkon400-blinkoff250,r-cr-o:hor20"
 
-vim.g.root_spec = { "cwd" } -- use cwd as root, not git repo
-
--- (nvim.undotree is a built-in optional plugin; loaded on-demand from the `U`
--- keymap in config/keymaps.lua via packadd, so we don't pay for it at startup.)
+vim.o.ignorecase = true
+vim.o.smartcase = true
+vim.opt.wildoptions:append("fuzzy")
+vim.o.expandtab = true
+vim.o.shiftwidth = 2
+vim.o.tabstop = 2
+vim.o.shiftround = true
+vim.o.signcolumn = "yes"
+vim.o.cursorline = true
+vim.o.scrolloff = 4
+vim.o.wrap = false
+vim.o.splitbelow = true
+vim.o.splitright = true
+vim.o.undofile = true
+vim.o.updatetime = 200
+vim.o.timeoutlen = 300
+vim.o.showmode = false
+vim.o.laststatus = 3
+vim.o.cmdheight = 0
+vim.o.confirm = true
+vim.o.termguicolors = true

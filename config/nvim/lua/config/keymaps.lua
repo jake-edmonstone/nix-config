@@ -1,21 +1,13 @@
--- Clear native multicursors before using the usual right-window navigation.
-vim.keymap.set("n", "<C-l>", function()
-  local ns = vim.api.nvim_get_namespaces()["nvim.multicursor"]
-  if ns and #vim.api.nvim_buf_get_extmarks(0, ns, 0, -1, { limit = 1 }) > 0 then
-    vim.api.nvim_buf_clear_namespace(0, ns, 0, -1)
-  else
-    vim.cmd.wincmd("l")
-  end
-end, { silent = true, desc = "Clear multicursors or navigate right" })
+local function map(key, rhs, desc, modes)
+  vim.keymap.set(modes or "n", key, rhs, { desc = desc, silent = true })
+end
 
 -- move cursor back after yank in visual mode
-vim.keymap.set("v", "y", "ygv<Esc>", { silent = true, desc = "Yank without moving cursor" })
+vim.keymap.set("x", "y", "ygv<Esc>", { silent = true, desc = "Yank without moving cursor" })
 
 -- make changing in any mode not replace register
-vim.keymap.set("n", "c", '"_c', { silent = true, desc = "Change (black hole)" })
-vim.keymap.set("v", "c", '"_c', { silent = true, desc = "Change (black hole)" })
-vim.keymap.set("n", "C", '"_C', { silent = true, desc = "Change to EOL (black hole)" })
-vim.keymap.set("v", "C", '"_C', { silent = true, desc = "Change to EOL (black hole)" })
+vim.keymap.set({ "n", "x" }, "c", '"_c', { silent = true, desc = "Change (black hole)" })
+vim.keymap.set({ "n", "x" }, "C", '"_C', { silent = true, desc = "Change to EOL (black hole)" })
 vim.keymap.set("n", "x", '"_x', { silent = true, desc = "Delete char (black hole)" })
 vim.keymap.set("n", "X", '"_X', { silent = true, desc = "Backspace (black hole)" })
 
@@ -54,22 +46,111 @@ vim.keymap.set("n", "U", function()
   require("undotree").open({ command = "50vnew" })
 end, { desc = "Undo tree", silent = true })
 
+for key, action in pairs({
+  ["<space>"] = "files",
+  fr = "recent",
+  fb = "buffers",
+  sg = "grep",
+  sw = "grep_word",
+  sS = "lsp_workspace_symbols",
+  sh = "help",
+  sk = "keymaps",
+  sb = "lines",
+  sr = "resume",
+  sd = "diagnostics",
+  sD = "diagnostics_buffer",
+  sc = "command_history",
+  sC = "commands",
+  sM = "man",
+  gs = "git_status",
+  gd = "git_diff",
+  gc = "git_log",
+  gf = "git_log_file",
+  gb = "git_branches",
+}) do
+  map("<leader>" .. key, function()
+    Snacks.picker[action]()
+  end, (action:gsub("_", " ")))
+end
+
 vim.keymap.set("n", "<leader>sF", function()
   Snacks.picker.grep({ cwd = vim.fs.dirname(vim.api.nvim_buf_get_name(0)) })
 end, { desc = "Search current file directory" })
 
-vim.keymap.set("v", "<leader><space>", function()
+vim.keymap.set("x", "<leader><space>", function()
   Snacks.picker.files({ pattern = Snacks.picker.util.visual().text })
 end, { desc = "Find files (selection)" })
 
-vim.keymap.set("v", "<leader>ff", function()
-  Snacks.picker.files({ pattern = Snacks.picker.util.visual().text })
-end, { desc = "Find files (selection)" })
-
-vim.keymap.set("v", "<leader>sg", function()
+vim.keymap.set("x", "<leader>sg", function()
   Snacks.picker.grep({ search = Snacks.picker.util.visual().text })
 end, { desc = "Grep (selection)" })
 
-vim.keymap.set("v", "<leader>sF", function()
+vim.keymap.set("x", "<leader>sF", function()
   Snacks.picker.grep({ search = Snacks.picker.util.visual().text, cwd = vim.fs.dirname(vim.api.nvim_buf_get_name(0)) })
 end, { desc = "Search current file directory (selection)" })
+
+map("<leader>gD", function()
+  Snacks.picker.git_diff({ base = "origin", group = true })
+end, "Diff against origin")
+map("<leader>gg", function()
+  Snacks.lazygit()
+end, "LazyGit")
+map("<leader>go", function()
+  MiniDiff.toggle_overlay(0)
+end, "Diff overlay")
+Snacks.toggle.inlay_hints():map("<leader>uh")
+Snacks.toggle.diagnostics():map("<leader>ud")
+Snacks.toggle.option("wrap"):map("<leader>uw")
+Snacks.toggle.option("relativenumber"):map("<leader>uL")
+map("<leader>uG", function()
+  MiniDiff.toggle(0)
+end, "Toggle buffer diff")
+map("<leader>xx", "<cmd>Trouble diagnostics toggle<cr>", "Diagnostics")
+map("<leader>xX", "<cmd>Trouble diagnostics toggle filter.buf=0<cr>", "Buffer diagnostics")
+map("<leader>xq", "<cmd>Trouble qflist toggle<cr>", "Quickfix")
+map("<leader>xl", "<cmd>Trouble loclist toggle<cr>", "Location list")
+map("<leader>cs", "<cmd>Trouble symbols toggle<cr>", "Symbols")
+map("<leader>xt", "<cmd>Trouble todo toggle<cr>", "Todos")
+map("<leader>st", function()
+  Snacks.picker.todo_comments()
+end, "Find todos")
+map("]t", function()
+  require("todo-comments").jump_next()
+end, "Next todo")
+map("[t", function()
+  require("todo-comments").jump_prev()
+end, "Previous todo")
+map("<leader>bd", function()
+  Snacks.bufdelete()
+end, "Delete buffer")
+map("<leader>bo", function()
+  Snacks.bufdelete.other()
+end, "Delete other buffers")
+map("<leader>qq", "<cmd>qa<cr>", "Quit all")
+map("<Esc>", "<cmd>nohlsearch<cr><Esc>", "Clear search")
+map("<C-s>", "<cmd>write<cr>", "Save", { "n", "x" })
+map("<leader>cd", vim.diagnostic.open_float, "Line diagnostics")
+-- Keep the native gr prefix free for rename, code actions and navigation.
+for key, action in pairs({
+  gd = "lsp_definitions",
+  gD = "lsp_declarations",
+  gO = "lsp_symbols",
+  grr = "lsp_references",
+  gri = "lsp_implementations",
+  grt = "lsp_type_definitions",
+}) do
+  map(key, function()
+    Snacks.picker[action]()
+  end, (action:gsub("_", " ")))
+end
+for k, context in pairs({ i = "", c = "@cursor: ", b = "@buffer: ", d = "@diagnostic" }) do
+  map("<leader>a" .. k, function()
+    require("util.prompt").ask(context)
+  end, "Prompt " .. context)
+end
+map("<leader>ai", function()
+  require("util.prompt").ask("@selection: ")
+end, "Prompt about selection", "x")
+map("<leader>ap", function()
+  require("util.prompt").select_prompt()
+end, "Select prompt", { "n", "x" })
