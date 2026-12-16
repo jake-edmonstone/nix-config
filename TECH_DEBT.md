@@ -37,30 +37,6 @@ reported a valid PID to Hammerspoon 2 beta 7, and hid on the first switch to
 Rex in all three trials. The unwrapping and custom `qt.conf` were removed;
 verify a cold Hyper-P launch of the installed copy after switching.
 
-## Neovim nightly for watcher-backed autoread and multicursors
-
-**Status:** The [Neovim 0.13.0 bump](https://github.com/NixOS/nixpkgs/pull/599971)
-merged into nixpkgs `master` on 2026-12-11. As of 2026-12-13,
-[`nixpkgs-unstable`](https://github.com/NixOS/nixpkgs/blob/nixpkgs-unstable/pkgs/by-name/ne/neovim-unwrapped/package.nix)
-still packages 0.12.7. Watch the `nixpkgs-unstable` row in the
-[PR tracker](https://nixpkgs-tracker.ocfox.me/?pr=599971) before updating the lockfile.
-
-Neovim nightly is used so `autoread` notices external edits through file-system
-watchers without custom polling autocommands. The configuration also relies on
-native multicursors (the `Q` workflow and `nvim.multicursor` namespace used by
-the Ctrl-L clearing binding). Both landed in
-[Neovim 0.13.0](https://github.com/neovim/neovim/blob/v0.13.0/runtime/doc/news.txt).
-
-- Upstream: [neovim/neovim#37971](https://github.com/neovim/neovim/pull/37971)
-- Temporary code:
-  - `flake.nix`: the `neovim-nightly-overlay` input and Darwin package override.
-  - `config/nvim/lua/config/options.lua`: the `autoread` dependency note.
-- Once the locked nixpkgs revision packages 0.13.0 or later, verify
-  external-edit autoread and native multicursor creation/clearing with the
-  existing Neovim tests. Then remove the nightly input, output argument, and
-  package override.
-  Keep `vim.o.autoread = true`, but remove its nightly-specific comment.
-
 ## Snacks image detection in Rex
 
 **Status:** Temporary detection override added on 2026-11-08; no Rex-specific

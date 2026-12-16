@@ -1,8 +1,5 @@
 vim.g.snacks_animate = false
 
--- TODO: remove the nightly dependency once nixpkgs Neovim includes
--- neovim/neovim#37971. Until then, 'autoread' is backed by OS file watchers
--- only on the pinned nightly build.
 vim.o.autoread = true
 vim.o.winborder = "rounded"
 vim.o.pumborder = "rounded"

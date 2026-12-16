@@ -21,11 +21,6 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # TODO: temporary Neovim nightly pin for watcher-backed 'autoread'
-    # (neovim/neovim#37971). Remove this input and the Darwin HM package
-    # override once nixpkgs neovim includes that commit.
-    neovim-nightly-overlay.url = "github:nix-community/neovim-nightly-overlay";
-
     nix-homebrew.url = "github:zhaofengli/nix-homebrew";
 
     codex-cli = {
@@ -40,7 +35,6 @@
       determinate,
       nix-darwin,
       home-manager,
-      neovim-nightly-overlay,
       nix-homebrew,
       codex-cli,
       ...
@@ -73,14 +67,7 @@
               useGlobalPkgs = true;
               useUserPackages = true;
               backupFileExtension = "bak";
-              users.jbedm = {
-                imports = [ ./home/darwin.nix ];
-
-                # TODO: temporary Neovim nightly pin for watcher-backed
-                # 'autoread' (neovim/neovim#37971). Revert to nixpkgs neovim
-                # once that package includes the commit.
-                programs.neovim.package = neovim-nightly-overlay.packages.aarch64-darwin.default;
-              };
+              users.jbedm = import ./home/darwin.nix;
             };
           }
         ];
