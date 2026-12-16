@@ -7,8 +7,9 @@ installed under its data directory; they do not install or update plugins.
 PYTHONDONTWRITEBYTECODE=1 python -m unittest discover -s tests -p 'test_*.py' -v
 NVIM_LOG_FILE=/tmp/nvim-upstream-test.log nvim --clean --headless -i NONE -n -l tests/test_nvim_upstream.lua "$PWD"
 NVIM_LOG_FILE=/tmp/nvim-mini-files-test.log nvim --clean --headless -i NONE -n -l tests/test_mini_files_git.lua "$PWD"
+NVIM_LOG_FILE=/tmp/nvim-mini-files-lab.log nvim --clean --headless -i NONE -n -l tests/test_mini_files_git.lua "$PWD" nvim-lab
 NVIM_LOG_FILE=/tmp/nvim-navigation-test.log nvim --headless -i NONE -n '+luafile tests/test_nvim_windows.lua'
-XDG_STATE_HOME="$(mktemp -d)" NVIM_LOG_FILE=/tmp/nvim-lab-test.log nvim-lab --headless -i NONE -n '+luafile tests/test_nvim_lab.lua'
+XDG_DATA_HOME="$(mktemp -d)" XDG_CACHE_HOME="$(mktemp -d)" XDG_STATE_HOME="$(mktemp -d)" NVIM_LOG_FILE=/tmp/nvim-lab-test.log nvim-lab --headless -i NONE -n '+luafile tests/test_nvim_lab.lua' +qa!
 ```
 
 The Python tests check Fish's limit handling, the empty-course safety guard,
@@ -21,3 +22,48 @@ The other Lua test covers native clipboard/spelling, snippet jumps and fallback,
 multicursor-aware Ctrl-L and unlimited sticky context. The window integration
 test loads real LazyVim and executes native Q and Ctrl-L/Ctrl-H keypresses,
 without any multiplexer navigation plugin.
+
+The lab test checks filetype cleanup, LSP configuration merging, prompt
+substitution, mappings, optional plugins, Typst commands and both bars.
+
+## Neovim performance
+
+Run from the repo with the installed Nix wrappers, Python 3 and Git. No switch
+is needed for Lua edits. Production needs the existing LazyVim plugins and
+parsers. Use `--modes lab` to avoid copying them.
+
+```sh
+python3 tests/bench_nvim_lab.py --quick
+python3 tests/bench_nvim_lab.py --output /tmp/lab-before.json
+# After changing the lab:
+python3 tests/bench_nvim_lab.py --compare /tmp/lab-before.json
+python3 tests/bench_nvim_lab.py --suite startup --runs 11 --modes clean lab
+```
+
+The runner prints its temporary workspace. It copies configs, disables Lazy
+installation, isolates XDG directories, sets NVIM_LOG_FILE, strips Rex tokens
+and uses disposable Git projects. Trash that workspace after saving any
+results you want. Production copies can take hundreds of MB. No timings are
+collected during normal editor use.
+
+- **startup**: process launch to a terminal marker after the first scheduled
+  VimEnter redraw at 132x38. Not full language readiness or real Rex paint
+  time. The first run per file gets an isolated cache, not a cold disk.
+  Full runs include directories, multiple files, large Lua, Nix, Typst,
+  Markdown, Python, C++, HTML, TypeScript and Lean (local toolchain only).
+- **editing**: typing and undo, scroll, multicursors, splits, large scratch
+  buffers, statusline/tabline evaluation, Lua heap, editor RSS and process
+  CPU over half-second waits. Child processes are excluded. Short waits can
+  include deferred setup and are not steady-state battery measurements.
+- **navigation**: mini.files with Git and symlinks, hunks, Snacks and Trouble.
+- **language**: Lua server readiness after the initial 120 ms delay, requests,
+  completion menu and acceptance, diagnostics, StyLua and Conform. The
+  1,000-item Tab test isolates the lab mapping, not end-to-end completion.
+- **custom**: prompt cancellation, which-key, lab Typst commands, first
+  Markdown decorations and mocked Rex snapshot logic (no actual session I/O).
+
+Compare medians across repeated runs on the same machine and power mode.
+Quick runs are smoke tests, not reliable tail estimates. JSON includes raw
+samples, skips, errors and editor versions. A dash means no observation,
+not zero. Inspect skips before comparing; the production Blink popup may
+time out under simulated input. The before column uses only prior lab data.
