@@ -1,4 +1,3 @@
-require("treesitter-context").setup({ max_lines = 0 })
 require("nvim-treesitter-textobjects").setup({})
 vim.api.nvim_create_autocmd({ "BufReadPre", "BufNewFile" }, {
   pattern = { "*.html", "*.tsx", "*.jsx", "*.vue", "*.svelte" },
@@ -25,9 +24,16 @@ vim.api.nvim_create_autocmd("FileType", {
       return
     end
     vim.treesitter.start(ev.buf, lang)
-    local query = vim.treesitter.query.get(lang, "textobjects")
     local keys = { ["function.outer"] = "f", ["class.outer"] = "c", ["parameter.inner"] = "a" }
-    for _, name in ipairs(query and query.captures or {}) do
+    -- C++ provides all three captures. Compile its expensive query on first motion.
+    local captures
+    if lang == "cpp" then
+      captures = vim.tbl_keys(keys)
+    else
+      local query = vim.treesitter.query.get(lang, "textobjects")
+      captures = query and query.captures or {}
+    end
+    for _, name in ipairs(captures) do
       local key = keys[name]
       if key then
         local capture = "@" .. name
@@ -47,7 +53,7 @@ vim.api.nvim_create_autocmd("FileType", {
         end
       end
     end
-    if vim.treesitter.query.get(lang, "indents") then
+    if #vim.treesitter.query.get_files(lang, "indents") > 0 then
       local b = vim.b[ev.buf]
       b.undo_indent = (b.undo_indent and b.undo_indent .. " | " or "") .. "setlocal indentexpr<"
       vim.bo[ev.buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
