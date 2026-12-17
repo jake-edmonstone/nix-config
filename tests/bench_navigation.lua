@@ -58,11 +58,18 @@ return function(b)
     local diff = require("mini.diff")
     wait_for(function()
       local data = diff.get_buf_data(main)
-      return data and #data.hunks > 0
+      return data and #data.hunks >= b.n
     end)
-    b.measure("hunk.next", b.n, function()
-      diff.goto_hunk("next", { wrap = true })
-    end)
+    local samples = {}
+    for i = 1, b.n do
+      local target = 6 + 10 * (i - 1)
+      api.nvim_win_set_cursor(0, { target - 5, 0 })
+      local start = now()
+      diff.goto_hunk("next", { wrap = false, n_times = 1 })
+      samples[i] = (now() - start) / 1e6
+      assert(vim.fn.line(".") == target, ("expected %d, got %d"):format(target, vim.fn.line(".")))
+    end
+    for _, ms in ipairs(samples) do b.record("hunk.next", ms) end
   end)
 
   run("hunk.overlay", function()

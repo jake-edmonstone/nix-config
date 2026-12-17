@@ -11,16 +11,22 @@ local function check()
 	assert(vim.fn.maparg("<Tab>", "i", false, true).buffer == 1)
 	vim.bo.filetype = "text"
 	assert(vim.bo.indentexpr == "" and vim.fn.maparg("<Tab>", "i", false, true).buffer == 0)
+	assert(vim.wait(1500, function()
+		return MiniSurround ~= nil
+	end), "deferred mini.surround setup timed out")
 	assert(vim.fn.maparg("gsn", "n", false, true).callback == MiniSurround.update_n_lines)
 	assert(vim.fn.maparg("<C-s>", "i", false, true).desc == "vim.lsp.buf.signature_help()")
 	for _, key in ipairs({
 		"  ", " sg", " fb", " sF", " uh", " uf", " gs", " gd", " ai",
-		"grr", "gri", "grt", "gO", "gra", "grn", "[b", "]b", "gd", "gD", " cd",
+		"grr", "gri", "grt", "gO", "gra", "grn", "[b", "]b", "gd", "gD", "<C-w>d",
 		"U", "Z", "==", "c", "C", "x", "X", "[t", "]t",
 	}) do
 		assert(vim.fn.maparg(key, "n") ~= "", "missing mapping: " .. key)
 	end
-	for _, key in ipairs({ "H", "L", "<C-h>", "<C-j>", "<C-k>", "gr", " cD", " bu", " ci", " qs", " ff", " ,", " /", "[e", "]e" }) do
+	for _, key in ipairs({
+		"H", "L", "<C-h>", "<C-j>", "<C-k>", "<C-s>", "gr", " cd", " cD", " bu", " ci",
+		" qq", " qs", " ff", " ,", " /", "[e", "]e",
+	}) do
 		assert(vim.fn.maparg(key, "n") == "", "unexpected mapping: " .. key)
 	end
 	local path = vim.fn.tempname() .. ".typ"

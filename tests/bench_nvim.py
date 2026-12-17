@@ -21,7 +21,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-SUITES = ("startup", "editing", "navigation", "language", "custom")
+SUITES = ("startup", "editing", "navigation", "language", "custom", "readiness")
+PROBES = {"pairs": b"i(", "files": b" o", "whichkey": b" "}
 FILES = ("", ".", "main.lua", "flake.nix", "main.typ", "main.py", "main.cpp",
          "main.md", "main.html", "main.ts", "Main.lean", "large.lua", "multi")
 SIZE = (38, 132)
@@ -39,7 +40,11 @@ def fixture(path):
         (path / "tree" / f"item{i:03}.txt").write_text(f"sample {i}\n")
     (path / ".gitignore").write_text("*.ignore\n")
     (path / ".luarc.json").write_text('{"workspace.checkThirdParty":false}')
-    (path / "main.lua").write_text("-- original\n")
+    lines = "local function example() return math.sqrt(4) end\n" + "".join(
+        f"function sample{i}() return {i} end\n" for i in range(499))
+    (path / "main.lua").write_text("".join(
+        "-- original\n" if i % 10 == 5 else line
+        for i, line in enumerate(lines.splitlines(True))))
     git("add", ".")
     git("-c", "user.name=Benchmark", "-c", "user.email=bench@example.invalid",
         "commit", "--no-gpg-sign", "-qm", "fixture")
@@ -48,8 +53,6 @@ def fixture(path):
         (path / "tree" / f"link{i}").symlink_to("../main.lua")
         (path / "tree" / f"{i}.ignore").touch()
     (path / "tree/item390.txt").rename(path / "new.txt")
-    lines = "local function example() return math.sqrt(4) end\n" + "".join(
-        f"function sample{i}() return {i} end\n" for i in range(499))
     for name, body in {
         "main.lua": lines, "large.lua": lines * 20,
         "flake.nix": "{ outputs = { self }: {}; }\n",
@@ -62,13 +65,20 @@ def fixture(path):
         (path / name).write_text(body)
 
 
+def build_editor(flake):
+    return subprocess.check_output(
+        ["nix", "build", "--no-link", "--print-out-paths", "--no-write-lock-file", flake + "#nvim"],
+        cwd=ROOT, text=True, env=dict(os.environ, NVIM_LOG_FILE="/tmp/nvim-bench-build.log")
+    ).strip() + "/bin/nvim"
+
+
 def prepare(root, mode):
     base = root / mode
     base.mkdir()
     fixture(base / "project")
     if mode == "clean":
         return
-    name = mode
+    name = "nvim" if mode == "baseline" else mode
     cfg = base / "config" / name
     shutil.copytree(ROOT / "config" / name, cfg)
     if mode == "nvim-old":
@@ -82,8 +92,8 @@ def prepare(root, mode):
         lazy.write_text(lazy.read_text().replace("install = { colorscheme", "install = { missing = false, colorscheme"))
 
 
-def trial(base, suite, file, n, cold):
-    mode = base.name
+def trial(base, suite, file, n, cold, binary=None, profile=False, probe=None, delay=0):
+    mode = "nvim" if base.name == "baseline" else base.name
     env = os.environ.copy()
     for key in ("OSC7577_TOKEN", "NVIM", "NVIM_APPNAME", "NVIM_LISTEN_ADDRESS", "REX_BLOCK", "TERM_PROGRAM"):
         env.pop(key, None)
@@ -98,7 +108,12 @@ def trial(base, suite, file, n, cold):
                BENCH_N=str(n), BENCH_OUT=str(out), BENCH_DIR=str(HERE),
                NVIM_LOG_FILE=str(base / "nvim.log"), TERM="xterm-256color",
                GIT_TERMINAL_PROMPT="0", GIT_ALLOW_PROTOCOL="file")
-    cmd = ["nvim-old"] if mode == "nvim-old" else ["nvim"]
+    cmd = [binary or ("nvim-old" if mode == "nvim-old" else "nvim")]
+    if probe:
+        env.update(BENCH_PROBE=probe, BENCH_DELAY=str(delay))
+    if profile:
+        env["BENCH_PROFILE"] = "1"
+        cmd.extend(["--startuptime", str(out.with_suffix(".log"))])
     if mode == "clean":
         cmd.append("--clean")
     cmd += ["-n", "-i", "NONE", "--cmd", "lua dofile(vim.env.BENCH_DIR .. '/bench_driver.lua')"]
@@ -106,10 +121,13 @@ def trial(base, suite, file, n, cold):
     master, slave = pty.openpty()
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", *SIZE, 0, 0))
     start = time.perf_counter()
+    if profile:
+        env["BENCH_START"] = str(time.time_ns() // 1000)
     proc = subprocess.Popen(cmd, stdin=slave, stdout=slave, stderr=slave,
                             env=env, cwd=base / "project", start_new_session=True)
     os.close(slave)
     ready = None
+    send_at = None
     tail = b""
     try:
         while True:
@@ -117,7 +135,15 @@ def trial(base, suite, file, n, cold):
                 break
             if time.perf_counter() - start > (10 if suite == "startup" else 45):
                 raise TimeoutError(tail[-400:])
-            if select.select([master], [], [], 0.1)[0]:
+            timeout = 0.1
+            if send_at is not None:
+                remaining = send_at - time.perf_counter()
+                if remaining <= 0:
+                    os.write(master, PROBES[probe])
+                    send_at = None
+                else:
+                    timeout = min(timeout, remaining)
+            if select.select([master], [], [], timeout)[0]:
                 try:
                     chunk = os.read(master, 65536)
                 except OSError:
@@ -137,6 +163,8 @@ def trial(base, suite, file, n, cold):
                 tail = (tail + chunk)[-131072:]
                 if ready is None and b"bench-ready" in tail:
                     ready = (time.perf_counter() - start) * 1000
+                    if probe:
+                        send_at = time.perf_counter() + delay / 1000
             elif proc.poll() is not None:
                 break
         if proc.wait(timeout=3) or ready is None:
@@ -151,7 +179,12 @@ def trial(base, suite, file, n, cold):
     if result.get("error") or re.search(r"E\d+:|Lua callback:|stack traceback:", result["messages"]):
         raise RuntimeError(result)
     if suite == "startup":
-        result["metrics"] = {("cold." if cold else "startup.") + ("directory" if file == "." else file or "empty"): [ready]}
+        name = ("cold." if cold else "startup.") + ("directory" if file == "." else file or "empty")
+        result["metrics"][name] = [ready]
+        if profile:
+            result["trace"] = str(out.with_suffix(".log"))
+            for key, value in result["phases"].items():
+                result["metrics"][name + "." + key] = [value]
     return result
 
 
@@ -170,7 +203,10 @@ def report(data, previous):
         cells = []
         for mode in modes:
             v = sorted(g.get(mode, []))
-            cells.append(f"{statistics.median(v):.3f}/{v[math.ceil(.95*len(v))-1]:.3f}" if v else "-")
+            if key.startswith("ready.") and v:
+                cells.append(f"{sum(v)}/{len(v)} passed")
+            else:
+                cells.append(f"{statistics.median(v):.3f}/{v[math.ceil(.95*len(v))-1]:.3f}" if v else "-")
         print(key.ljust(40), *(s.rjust(17) for s in cells))
 
 
@@ -181,31 +217,61 @@ def main():
     p.add_argument("--runs", type=int)
     p.add_argument("--compare", type=Path)
     p.add_argument("--output", type=Path)
-    p.add_argument("--modes", nargs="+", choices=["clean", "nvim-old", "nvim"],
-                   default=["clean", "nvim-old", "nvim"])
+    p.add_argument("--modes", nargs="+", choices=["clean", "nvim-old", "nvim"])
+    p.add_argument("--against", metavar="REV")
+    p.add_argument("--binary", type=Path)
+    p.add_argument("--profile", action="store_true")
     args = p.parse_args()
+    ab = args.against or args.binary
+    if ab and args.modes:
+        p.error("A/B comparisons use the default nvim config only")
+    if args.runs is not None and args.runs < 1:
+        p.error("--runs must be positive")
+    if args.binary:
+        args.binary = str(args.binary.absolute())
+        if not shutil.which(args.binary):
+            p.error("not executable: " + args.binary)
+    if args.against:
+        args.against = subprocess.check_output(
+            ["git", "rev-parse", "--verify", "--end-of-options", args.against + "^{commit}"],
+            cwd=ROOT, text=True).strip()
+        baseline = build_editor(f"git+{ROOT.as_uri()}?rev={args.against}")
+        args.binary = args.binary or build_editor(".")
+    else:
+        baseline = shutil.which("nvim")
+    args.modes = ["baseline", "nvim"] if ab else args.modes or (
+        ["nvim"] if args.suite == "readiness" else ["clean", "nvim-old", "nvim"])
     previous = json.loads(args.compare.read_text()) if args.compare else {}
     root = Path(tempfile.mkdtemp(prefix="nvim-bench-", dir="/tmp"))
     output = args.output or root / "results.json"
     print("Workspace:", root, "Report:", output, flush=True)
     for mode in args.modes:
         prepare(root, mode)
+    binaries = {"baseline": baseline, "nvim": args.binary}
     data = dict(modes=args.modes, platform=platform.platform(), size=SIZE, quick=args.quick,
                 revision=subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
-                runs=[], errors=[])
+                against=args.against, baseline=baseline, binary=args.binary, profile=args.profile, runs=[], errors=[])
     rng = random.Random(13)
     for suite in ([args.suite] if args.suite else SUITES):
         files = (FILES[:5] if args.quick else FILES) if suite == "startup" else ("main.lua",)
-        for file in files:
+        cases = [(file, None, 0) for file in files]
+        if suite == "readiness":
+            cases = [("", probe, delay) for probe in PROBES for delay in (50, 150, 250)]
+        for file, probe, delay in cases:
             if file == "Main.lean" and not LEAN:
                 print("Skipping Lean: no local toolchain")
                 continue
-            print(suite, file, flush=True)
-            rounds = (args.runs or (4 if args.quick else 16)) if suite == "startup" else (1 if args.quick else 3)
+            print(suite, probe or file, delay if probe else "", flush=True)
+            rounds = args.runs or ((4 if args.quick else 16) if suite == "startup" else (1 if args.quick else 3))
             for i in range(rounds):
                 for mode in rng.sample(args.modes, len(args.modes)):
+                    if probe and mode not in ("nvim", "baseline"):
+                        continue
                     try:
-                        row = trial(root / mode, suite, file, 5 if args.quick else 30, suite == "startup" and i == 0)
+                        row = trial(root / mode, suite, file, 5 if args.quick else 30,
+                                    suite == "startup" and i == 0,
+                                    binaries.get(mode),
+                                    args.profile and suite == "startup", probe, delay)
                         data["runs"].append(dict(mode=mode, suite=suite, **row))
                         if row["skipped"]:
                             print(mode, row["skipped"], flush=True)
