@@ -73,6 +73,11 @@ api.nvim_create_autocmd("VimEnter", {
   group = group,
   once = true,
   callback = function()
+    -- mini.files consumes the startup directory, but :mksession would
+    -- recreate it as a listed buffer via $argadd on every restore.
+    if vim.fn.argc() == 1 and vim.fn.isdirectory(vim.fn.argv(0)) == 1 then
+      vim.cmd("%argdel")
+    end
     vim.schedule(save)
   end,
 })
