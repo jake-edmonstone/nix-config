@@ -11,6 +11,12 @@ vim.keymap.set({ "n", "x" }, "C", '"_C', { silent = true, desc = "Change to EOL 
 vim.keymap.set("n", "x", '"_x', { silent = true, desc = "Delete char (black hole)" })
 vim.keymap.set("n", "X", '"_X', { silent = true, desc = "Backspace (black hole)" })
 
+for _, key in ipairs({ "j", "k" }) do
+  vim.keymap.set({ "n", "x" }, key, function()
+    return vim.v.count == 0 and "g" .. key or key
+  end, { expr = true, silent = true })
+end
+
 -- indent entire file preserving cursor position
 vim.keymap.set("n", "==", function()
   local cur = vim.api.nvim_win_get_cursor(0)
