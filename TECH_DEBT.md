@@ -5,11 +5,12 @@ corresponding `TODO` comments in the code until each item is resolved.
 
 ## Typst docs MCP protocol stability
 
-**Status:** Rechecked on 2026-12-09 with Codex CLI 0.175.0. The unpatched
-server's `typst_docs` tool returned the official
-[Heading reference](https://typst.app/docs/reference/model/heading/), but
-[the protocol flag is still under development](https://github.com/openai/codex/blob/rust-v0.175.0/codex-rs/features/src/lib.rs#L1862-L1867)
-and triggers a startup warning.
+**Status:** On 2026-12-16, installed Codex CLI 0.177.4 and
+[upstream 0.178.0](https://github.com/openai/codex/blob/rust-v0.178.0/codex-rs/features/src/lib.rs)
+still classified `mcp_2026_07_28` as under development and off by default.
+Enabling it triggers a startup warning. The unpatched server's `typst_docs`
+tool returned the official [Heading reference](https://typst.app/docs/reference/model/heading/)
+with Codex 0.175.0 on 2026-12-09.
 
 - `modules/codex.nix` enables `features.mcp_2026_07_28` and sets
   `CODEX_MCP_PROTOCOL_VERSION=2026-07-28` on the Typst server entry. See the
@@ -21,8 +22,10 @@ and triggers a startup warning.
 
 ## Sioyek macOS packaging
 
-**Status:** Only the resource-placement override remains. The locked stock package,
-`2.0.0-unstable-2026-11-04`, still installs shaders, default configs, and the
+**Status:** As of 2026-12-16, the PR below remains open and
+[nixpkgs master](https://github.com/NixOS/nixpkgs/blob/master/pkgs/by-name/si/sioyek/package.nix)
+still has the same resource-placement bug as the locked package. Stock Sioyek
+`2.0.0-unstable-2026-11-04` installs shaders, default configs, and the
 tutorial in `Contents/MacOS`, but Sioyek reads them from `Contents/Resources`.
 Missing shaders leave PDF pages blank.
 
@@ -39,8 +42,9 @@ verify a cold Hyper-P launch of the installed copy after switching.
 
 ## Snacks image detection in Rex
 
-**Status:** Temporary detection override added on 2026-11-08; no Rex-specific
-Snacks issue or PR was found when checked that day.
+**Status:** [Snacks #3008](https://github.com/folke/snacks.nvim/issues/3008)
+is open as of 2026-12-16. It requests standalone PNG support; verify inline
+images separately. Neither upstream nor either installed copy recognizes Rex.
 
 Snacks' supported-terminal table does not include Rex, so it reports missing
 Kitty graphics support and cannot select inline Unicode-placeholder rendering.
@@ -48,8 +52,8 @@ Rex supports both capabilities: [maintainer confirmation](https://discord.com/ch
 A separate [large-image rendering bug](https://discord.com/channels/1546797889009881158/1567145399859544156)
 was marked completed on 2026-11-03.
 
-- Temporary code: the Snacks plugin `init` in
-  `config/nvim/lua/config/ui.lua` and `config/nvim-old/lua/plugins/editor.lua` set `SNACKS_GHOSTTY=true` only when
+- `config/nvim/lua/config/ui.lua` and `config/nvim-old/lua/plugins/editor.lua`
+  set `SNACKS_GHOSTTY=true` only when
   `TERM_PROGRAM=rex`. This is the
   [documented environment-detection override](https://github.com/folke/snacks.nvim/blob/main/docs/image.md),
   applied inside Neovim, not a global change to terminal identity. It selects
@@ -64,29 +68,6 @@ was marked completed on 2026-11-03.
   override and its `TODO`. Restart Neovim in Rex and verify `:checkhealth snacks`,
   an image-file preview, and inline images before removing this entry.
 
-## Rex scrollback restoration
-
-**Status:** [Rex session restore](https://www.superlogical.com/rex/docs/features/session-restore)
-can restart programs, but that does not restore terminal scrollback.
-
-On 2026-12-12, an isolated Rex 1.0.2-preview.3 server restart restored the
-exact saved conversation with Codex 0.177.3 using
-[native OSC 7577](https://github.com/openai/codex/pull/66383) and Rex's built-in
-trust rule. The detection rule in `config/rex/init.lua` also reopened plain
-`lazygit` in the correct repository.
-
-- Scrollback: [Restore sessions after a server restart](https://discord.com/channels/1546797889009881158/1565461187422846977)
-  explicitly requests saving previous terminal output. Its layout portion has
-  shipped; that does not mean scrollback restoration has shipped too.
-- Related: [Layout restore discussion](https://discord.com/channels/1546797889009881158/1565463064038604908)
-  includes community proposals for live server upgrades that preserve terminal
-  connections and running processes. This is distinct from restoring after a
-  reboot; it is not confirmed as implemented in Rex.
-- Keep the server running to preserve live work; closing the GUI alone does
-  not require restoration. Neovim has a separate local workaround below.
-- Remove this entry once prior shell output survives an isolated Rex server
-  restart. Do not stop the live server to test this.
-
 ## Remote sudo in Rex
 
 **Status:** Both `nh darwin switch` and `sudo -v` stalled without a terminal
@@ -96,42 +77,26 @@ The Mac may be presenting a local Touch ID dialog that the remote client cannot 
 - Upstream: [macOS password fallback request](https://discord.com/channels/1546797889009881158/1569896777014968474)
   (deferred) and [remote authentication from iOS](https://discord.com/channels/1546797889009881158/1569450541036216330)
   (active).
-- Trial: `hosts/darwin/default.nix` keeps Touch ID but no longer enables
-  `pam_reattach`. Rex may already run in the graphical session, so this alone
-  may not restore password prompts.
-- After switching locally, run `sudo -k -v` in separate local and remote Rex
+- On 2026-12-16, the stall recurred with Touch ID enabled and
+  `pam_reattach` disabled in `hosts/darwin/default.nix`. SecurityAgent started
+  alongside `sudo`, and `sudo -A -v` also stalled before the helper appeared.
+- After a candidate fix, run `sudo -k -v` in separate local and remote Rex
   tabs. Confirm local Touch ID still works and remote authentication succeeds
   without anyone at the Mac before removing this entry.
 
-## Rex Tailscale startup notification
-
-**Status:** Saw the "Tailscale stopped" notification on Rex build 2308 after
-moving to the Homebrew snapshot cask. The detail said the Rex server was not
-ready for the operation.
-
-- Upstream: [matching startup and session-restore report](https://discord.com/channels/1546797889009881158/1565463698582274128)
-  is active. Reporters saw the warning while the server was starting, even
-  though Rex's built-in Tailscale came up afterward. The same timing is
-  plausible locally but was not confirmed in the logs. The alert does not
-  establish that the standalone Tailscale app stopped.
-- No workaround is configured. After a Rex update, check on the next natural
-  cold start or session restore that the false alert no longer appears and
-  that any configured Tailscale connections still work. Do not stop a live
-  server just to test this. Remove the entry once verified.
-
 ## Local Neovim resume in Rex
 
-**Status:** Local OSC 7577 bridge pending native support in
+**Status:** As of 2026-12-16, native OSC 7577 support is still pending in
 [neovim/neovim#42995](https://github.com/neovim/neovim/issues/42995).
 
 The issue discussion points to work after 0.13, not a release commitment.
 The related [terminal-state PR](https://github.com/neovim/neovim/pull/41399)
 does not replace the local OSC 7577 bridge.
 
-Both `config/nvim/lua/config/rex_resume.lua` and its `nvim-old` counterpart write private, per-instance layout
-snapshots under Neovim's state directory and reports `nvim -S <snapshot>`.
-`config/rex/init.lua` trusts only that command with a path under
-`~/.local/state/nvim/osc7577` (or the equivalent under `XDG_STATE_HOME`).
+The `lua/config/rex_resume.lua` bridges in `config/nvim` and `config/nvim-old`
+write private, per-instance layout snapshots and report `nvim -S <snapshot>`
+and `nvim-old -S <snapshot>`, respectively. `config/rex/init.lua` restricts
+each command to its own `osc7577` directory under the editor's state directory.
 LazyVim's Persistence sessions remain separate. The snapshots do not store
 unsaved text or restart terminal jobs, and are not automatically pruned.
 
@@ -143,7 +108,7 @@ replace or remove the Rex rule as required by the native implementation.
 ## Rex Timewarrior status integration
 
 **Status:** Blocked by missing custom status-widget support in Rex as of
-2026-11-07.
+2026-12-16.
 
 The former tmux status line displayed the active Timewarrior tag and current
 interval duration, refreshed every five seconds. The native Rex
@@ -164,8 +129,8 @@ protocol is not a general-purpose replacement for a configurable status bar.
 
 ## Rex last-used session shortcut
 
-**Status:** Cmd-L uses a Lua workaround while Rex lacks a native
-equivalent of tmux's `switch-client -l`.
+**Status:** As of 2026-12-16, the request below remains active. Cmd-L still
+uses Lua because Rex lacks a native equivalent of tmux's `switch-client -l`.
 
 - [Last used session](https://discord.com/channels/1546797889009881158/1575442023828426884)
   tracks native support and includes the community workaround: look up a
@@ -176,17 +141,3 @@ equivalent of tmux's `switch-client -l`.
 - Once Rex has a native last-used-session action, bind it in `config/rex/init.lua`
   and remove the custom action and its `TODO`. Verify that repeat presses toggle
   between the last two sessions, including after switching via the sidebar.
-
-## Interactive Brokers plugin in Codex
-
-**Status:** On 2026-12-14, Codex Desktop and CLI 0.177.4 failed to install
-the official IBKR plugin. The [bundle validator](https://github.com/openai/codex/blob/rust-v0.177.4/codex-rs/core-plugins/src/remote_bundle.rs#L697-L711)
-reported `remote plugin bundle did not contain a standard plugin root with plugin.json`.
-The ChatGPT connection worked separately. The direct MCP fallback and its
-local credentials were removed after testing.
-
-- After a Codex or marketplace update, retry
-  `codex plugin add app-69bc11db874881918718abaca20b68ce@openai-curated-remote`.
-- In a fresh Codex session, verify that the official plugin can retrieve an
-  account summary and that ChatGPT still has access. Use read-only checks.
-  Drop this entry once both work without a separate MCP configuration.
