@@ -1,3 +1,16 @@
+vim.diagnostic.config({
+  severity_sort = true,
+  signs = {
+    priority = 210, -- Show diagnostics over mini.diff signs on the same line.
+    text = {
+      [vim.diagnostic.severity.ERROR] = "",
+      [vim.diagnostic.severity.WARN] = "",
+      [vim.diagnostic.severity.INFO] = "",
+      [vim.diagnostic.severity.HINT] = "󰌵",
+    },
+  },
+})
+
 vim.api.nvim_create_autocmd({ "BufReadPre", "BufNewFile", "StdinReadPre" }, {
   once = true,
   callback = function()
