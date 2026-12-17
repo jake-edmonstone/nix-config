@@ -1,5 +1,12 @@
 local augroup = vim.api.nvim_create_augroup("UserConfig", { clear = true })
 
+vim.api.nvim_create_autocmd("TextYankPost", {
+  group = augroup,
+  callback = function()
+    vim.hl.hl_op()
+  end,
+})
+
 -- Don't auto-insert comment leaders on Enter or o/O
 vim.api.nvim_create_autocmd("FileType", {
   group = augroup,
