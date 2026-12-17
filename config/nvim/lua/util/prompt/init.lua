@@ -147,9 +147,9 @@ function M.ask(default)
       end
     end
     local height = math.max(1, math.min(h, max_height))
-    api.nvim_win_set_height(win, height)
     api.nvim_win_set_config(win, {
       relative = "editor",
+      height = height,
       row = float_row(height),
       col = float_col,
     })

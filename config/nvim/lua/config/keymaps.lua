@@ -127,10 +127,7 @@ end, "Delete buffer")
 map("<leader>bo", function()
   Snacks.bufdelete.other()
 end, "Delete other buffers")
-map("<leader>qq", "<cmd>qa<cr>", "Quit all")
 map("<Esc>", "<cmd>nohlsearch<cr><Esc>", "Clear search")
-map("<C-s>", "<cmd>write<cr>", "Save", { "n", "x" })
-map("<leader>cd", vim.diagnostic.open_float, "Line diagnostics")
 -- Keep the native gr prefix free for rename, code actions and navigation.
 for key, action in pairs({
   gd = "lsp_definitions",
