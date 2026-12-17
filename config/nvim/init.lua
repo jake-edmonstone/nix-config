@@ -21,7 +21,11 @@ require("config.ui")
 require("config.tabline")
 require("config.statusline")
 require("config.editor")
-require("config.files")
+if vim.fn.argc(-1) > 0 then
+  require("config.files")
+else
+  require("mini.misc").safely("later", function() require("config.files") end)
+end
 require("config.completion")
 require("config.lsp")
 require("config.treesitter")

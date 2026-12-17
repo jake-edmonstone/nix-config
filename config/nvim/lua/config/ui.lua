@@ -25,17 +25,19 @@ require("mini.icons").setup()
 MiniIcons.mock_nvim_web_devicons()
 
 require("trouble").setup()
-local wk = require("which-key")
-wk.setup()
-for key, name in pairs({
-  a = "AI",
-  b = "Buffers",
-  c = "Code",
-  f = "Files",
-  g = "Git",
-  s = "Search",
-  u = "UI",
-  x = "Trouble",
-}) do
-  wk.add({ { "<leader>" .. key, group = name } })
-end
+require("mini.misc").safely("later", function()
+  local wk = require("which-key")
+  wk.setup()
+  for key, name in pairs({
+    a = "AI",
+    b = "Buffers",
+    c = "Code",
+    f = "Files",
+    g = "Git",
+    s = "Search",
+    u = "UI",
+    x = "Trouble",
+  }) do
+    wk.add({ { "<leader>" .. key, group = name } })
+  end
+end)

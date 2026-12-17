@@ -1,37 +1,45 @@
-require("mini.diff").setup({
-  mappings = { textobject = "ih" },
-  view = { style = "sign", signs = { add = "▎", change = "▎", delete = "" } },
-})
-require("mini.git").setup()
-local ai = require("mini.ai")
-ai.setup({
-  mappings = { around_next = "", inside_next = "" },
-  n_lines = 500,
-  custom_textobjects = {
-    f = ai.gen_spec.treesitter({ a = "@function.outer", i = "@function.inner" }),
-    c = ai.gen_spec.treesitter({ a = "@class.outer", i = "@class.inner" }),
-    o = ai.gen_spec.treesitter({
-      a = { "@block.outer", "@conditional.outer", "@loop.outer" },
-      i = { "@block.inner", "@conditional.inner", "@loop.inner" },
-    }),
-    u = ai.gen_spec.function_call(),
-    U = ai.gen_spec.function_call({ name_pattern = "[%w_]" }),
-    d = { "%f[%d]%d+" },
-  },
-})
-require("mini.surround").setup({
-  mappings = {
-    add = "gsa",
-    delete = "gsd",
-    find = "gsf",
-    find_left = "gsF",
-    highlight = "gsh",
-    replace = "gsr",
-  },
-})
-vim.keymap.set("n", "gsn", MiniSurround.update_n_lines, { desc = "Change surround search range" })
-require("mini.pairs").setup()
-require("todo-comments").setup()
+local later = require("mini.misc").safely
+
+later("later", function()
+  require("mini.diff").setup({
+    mappings = { textobject = "ih" },
+    view = { style = "sign", signs = { add = "▎", change = "▎", delete = "" } },
+  })
+end)
+later("later", function() require("mini.git").setup() end)
+later("later", function()
+  local ai = require("mini.ai")
+  ai.setup({
+    mappings = { around_next = "", inside_next = "" },
+    n_lines = 500,
+    custom_textobjects = {
+      f = ai.gen_spec.treesitter({ a = "@function.outer", i = "@function.inner" }),
+      c = ai.gen_spec.treesitter({ a = "@class.outer", i = "@class.inner" }),
+      o = ai.gen_spec.treesitter({
+        a = { "@block.outer", "@conditional.outer", "@loop.outer" },
+        i = { "@block.inner", "@conditional.inner", "@loop.inner" },
+      }),
+      u = ai.gen_spec.function_call(),
+      U = ai.gen_spec.function_call({ name_pattern = "[%w_]" }),
+      d = { "%f[%d]%d+" },
+    },
+  })
+end)
+later("later", function()
+  require("mini.surround").setup({
+    mappings = {
+      add = "gsa",
+      delete = "gsd",
+      find = "gsf",
+      find_left = "gsF",
+      highlight = "gsh",
+      replace = "gsr",
+    },
+  })
+  vim.keymap.set("n", "gsn", MiniSurround.update_n_lines, { desc = "Change surround search range" })
+end)
+later("later", function() require("mini.pairs").setup() end)
+later("later", function() require("todo-comments").setup() end)
 
 -- Load optional plugins once; buffer-local mappings live in after/ftplugin.
 vim.api.nvim_create_autocmd("FileType", {
