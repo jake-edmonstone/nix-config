@@ -7,6 +7,14 @@ vim.api.nvim_create_autocmd("TextYankPost", {
   end,
 })
 
+vim.api.nvim_create_autocmd("FileType", {
+  group = augroup,
+  pattern = { "text", "plaintex", "typst", "gitcommit", "markdown" },
+  callback = function()
+    vim.opt_local.spell = true
+  end,
+})
+
 -- Don't auto-insert comment leaders on Enter or o/O
 vim.api.nvim_create_autocmd("FileType", {
   group = augroup,
