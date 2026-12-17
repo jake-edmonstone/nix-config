@@ -23,6 +23,11 @@
 
     nix-homebrew.url = "github:zhaofengli/nix-homebrew";
 
+    nixvim = {
+      url = "github:nix-community/nixvim";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     codex-cli = {
       url = "github:sadjow/codex-cli-nix";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -36,6 +41,7 @@
       nix-darwin,
       home-manager,
       nix-homebrew,
+      nixvim,
       codex-cli,
       ...
     }:
@@ -46,6 +52,10 @@
       # for bare pkgs.nixfmt as a formatter. nixfmt-tree is the documented
       # zero-setup wrapper for exactly this case.
       formatterFor = system: (import nixpkgs { inherit system; }).nixfmt-tree;
+      editors = import ./modules/neovim-packages.nix {
+        inherit nixvim;
+        pkgs = nixpkgs.legacyPackages.aarch64-darwin;
+      };
     in
     {
 
@@ -54,6 +64,7 @@
 
       # Bootstrap with the CLI from the same locked nix-darwin input.
       packages.aarch64-darwin.darwin-rebuild = nix-darwin.packages.aarch64-darwin.darwin-rebuild;
+      packages.aarch64-darwin.nvim = editors.neovim;
 
       darwinConfigurations."Jakes-MacBook" = nix-darwin.lib.darwinSystem {
         modules = [
@@ -65,6 +76,7 @@
           {
             home-manager = {
               useGlobalPkgs = true;
+              extraSpecialArgs = { inherit editors; };
               useUserPackages = true;
               backupFileExtension = "bak";
               users.jbedm = import ./home/darwin.nix;
