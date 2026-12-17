@@ -38,7 +38,8 @@ later("later", function()
   })
   vim.keymap.set("n", "gsn", MiniSurround.update_n_lines, { desc = "Change surround search range" })
 end)
-later("later", function() require("mini.pairs").setup() end)
+-- Typst can install and undo buffer pairs during :restart before deferred setup.
+require("mini.pairs").setup()
 later("later", function() require("todo-comments").setup() end)
 
 -- Load optional plugins once; buffer-local mappings live in after/ftplugin.
