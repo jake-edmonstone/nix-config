@@ -57,30 +57,22 @@ See the [pane-header discussion](https://discord.com/channels/154679788900988115
 
 ## Navigation
 
-Ctrl-B then c creates a tab; | and - split right/down; s opens the native
-session picker; w opens a floating terminal; z zooms; r reloads Lua; 1-9
-select tabs. Ctrl-B twice sends a literal Ctrl-B.
+Use [Rex's native Mac shortcuts](https://www.superlogical.com/rex/docs/reference/mac-actions):
 
-Ctrl-B then Shift-L goes back to the last session recorded in Rex's pane-focus
-history. This is a local workaround, not sidebar-order navigation.
+- Cmd-T opens a tab. Cmd-Shift-[ / ] switches tabs. Hold Cmd for number
+  hints and press Cmd-1 through Cmd-9 to select a tab.
+- Cmd-N creates a session and Cmd-K opens the session picker.
+- Cmd-D splits right, Cmd-Shift-D splits down, and Cmd-Shift-Return zooms.
+- Cmd-Option-arrow focuses a pane and Cmd-[ / ] cycles through panes.
+- Cmd-W closes the focused pane, falling back to the tab or window.
+  Confirmation depends on activity. Cmd-Shift-T reopens a closed pane.
+- Cmd-Shift-C enters copy mode. Use h/j/k/l to move, v/V/Ctrl-V to select,
+  y or Enter to copy and exit, and Esc or q to cancel.
+- Use Cmd-Shift-P for New Floating Pane and `rex config reload` to reload Lua.
 
-Ctrl-B then x closes the focused pane, falling back to the tab/window.
-Rex's built-in confirmation is activity-based, not unconditional; idle shells
-and commands that do not report activity may close without a prompt.
-
-Ctrl-B then p / n selects the previous / next Rex tab. Bare Ctrl-P / Ctrl-N
-also switch tabs; those global shortcuts take precedence over terminal
-applications' bindings for those keys.
-
-Use Cmd-Option-arrow to focus Rex panes, or Cmd-[ / Cmd-] to cycle through
-them. These are native Rex shortcuts, with no process-detection plugin or
-Neovim-to-Rex CLI handoff. Neovim's internal splits are navigated separately;
-Ctrl-L clears native multicursors before moving to the right editor split.
-
-Ctrl-B then [ enters Rex's native copy mode (currently Bleeding Edge).
-Use h/j/k/l to move, v/V/Ctrl-V to select, y or Enter to copy and exit, and
-Esc or q to cancel. Cmd-Shift-C remains available as the default entry shortcut.
-No custom status widget is implemented.
+Cmd-L is the only custom shortcut. It switches to the last different session
+in Rex's pane-focus history, not the previous session in sidebar order.
+Ctrl-B, Ctrl-P and Ctrl-N pass through to terminal applications.
 
 ## Restart and Reboot
 

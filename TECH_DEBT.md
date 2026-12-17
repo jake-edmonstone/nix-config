@@ -164,7 +164,7 @@ protocol is not a general-purpose replacement for a configurable status bar.
 
 ## Rex last-used session shortcut
 
-**Status:** Ctrl-B then Shift-L uses a Lua workaround while Rex lacks a native
+**Status:** Cmd-L uses a Lua workaround while Rex lacks a native
 equivalent of tmux's `switch-client -l`.
 
 - [Last used session](https://discord.com/channels/1546797889009881158/1575442023828426884)
@@ -176,26 +176,6 @@ equivalent of tmux's `switch-client -l`.
 - Once Rex has a native last-used-session action, bind it in `config/rex/init.lua`
   and remove the custom action and its `TODO`. Verify that repeat presses toggle
   between the last two sessions, including after switching via the sidebar.
-
-## Rex tab-number hints with Ctrl-B
-
-**Status:** Rechecked on 2026-12-09. Prefix-triggered tab-number hints remain
-an active feature request. No local workaround is installed.
-
-Holding Cmd reveals Rex's tab-number hints, but they do not appear while a
-tmux-style key sequence is pending. Our Ctrl-B then 1-9 bindings select tabs
-through `client.tab.goto`, so it would be useful to see the corresponding
-numbers immediately after pressing Ctrl-B.
-
-- Upstream: [Consistent tab numbering](https://discord.com/channels/1546797889009881158/1566437212436955156),
-  which requests showing the number legend while a key sequence is pending.
-- Related: [Extend hold key number hints for windows](https://discord.com/channels/1546797889009881158/1561730133327618088)
-  also discusses custom modifiers and prefix-based tab navigation.
-- [Show key sequence hints](https://www.superlogical.com/rex/docs/reference/mac-settings#keyboard)
-  lists possible next keys in a separate overlay; it is not a substitute for
-  numbers on the actual tabs.
-- Remove this entry once Ctrl-B shows numbers on the tabs matching the 1-9
-  bindings and the hints disappear when the sequence ends or is cancelled.
 
 ## Interactive Brokers plugin in Codex
 
