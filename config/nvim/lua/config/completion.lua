@@ -1,3 +1,4 @@
+vim.o.complete = ".,w"
 vim.opt.completeopt = "menuone,noselect,fuzzy"
 vim.o.pumheight = 10
 vim.o.pummaxwidth = 60
@@ -12,7 +13,7 @@ for id, name in pairs(kinds) do
 end
 
 require("mini.completion").setup({
-  delay = { completion = 30 },
+  delay = { completion = 5 },
   lsp_completion = { source_func = "omnifunc", auto_setup = false },
 })
 vim.api.nvim_create_autocmd("LspAttach", {
