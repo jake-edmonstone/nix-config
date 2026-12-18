@@ -33,6 +33,7 @@ local function check()
 	assert(not package.loaded["typst-preview.commands"] and not package.loaded["nvim-ts-autotag"])
 	vim.cmd.edit(path)
 	assert(vim.lsp.config.tinymist.settings.formatterMode == "typstyle" and vim.lsp.config.tinymist.cmd)
+	assert(type(vim.lsp.config.tinymist.on_attach) == "function")
 	assert(vim.lsp.config.lua_ls.settings.Lua.runtime.version == "LuaJIT" and vim.lsp.config.lua_ls.cmd)
 	local resolved
 	require("util.prompt.context").inject("@buffer @cursor @unknown", api.nvim_get_current_win(), function(text)
