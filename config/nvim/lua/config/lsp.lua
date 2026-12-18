@@ -14,6 +14,12 @@ vim.diagnostic.config({
 vim.api.nvim_create_autocmd({ "BufReadPre", "BufNewFile", "StdinReadPre" }, {
   once = true,
   callback = function()
+    vim.lsp.config("tinymist", {
+      on_attach = function(_, buf)
+        vim.lsp.semantic_tokens.enable(false, { bufnr = buf })
+        vim.lsp.document_color.enable(false, { bufnr = buf })
+      end,
+    })
     vim.lsp.enable({
       "tinymist",
       "lua_ls",
