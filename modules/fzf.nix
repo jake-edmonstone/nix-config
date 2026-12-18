@@ -8,14 +8,14 @@ in
   programs.fzf = {
     enable = true;
     enableFishIntegration = true;
-    defaultCommand = "fd --hidden --strip-cwd-prefix";
+    defaultCommand = "fd --hidden --exclude .git --strip-cwd-prefix";
     fileWidget = {
-      command = "fd --hidden --strip-cwd-prefix";
+      command = "fd --hidden --exclude .git --strip-cwd-prefix";
       options = [ "--preview 'bat -n --color=always --line-range :500 {}'" ];
     };
     changeDirWidget = {
-      command = "fd --type=d --hidden --strip-cwd-prefix";
-      options = [ "--preview 'eza --tree --color=always {} | head -200'" ];
+      command = "fd --type=d --hidden --exclude .git --strip-cwd-prefix";
+      options = [ "--preview 'eza --tree --level=2 --color=always {} | head -200'" ];
     };
     colors = {
       fg = palette.foreground;
