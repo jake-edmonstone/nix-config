@@ -1,5 +1,6 @@
 local conform = require("conform")
 conform.setup({
+  default_format_opts = { lsp_format = "fallback" },
   formatters_by_ft = {
     c = { "clang-format" },
     cpp = { "clang-format" },
@@ -11,12 +12,12 @@ conform.setup({
   },
   format_on_save = function(buf)
     if not vim.g.disable_autoformat and not vim.b[buf].disable_autoformat then
-      return { timeout_ms = 1500, lsp_format = "fallback" }
+      return { timeout_ms = 1500 }
     end
   end,
 })
 vim.keymap.set({ "n", "x" }, "<leader>cf", function()
-  conform.format({ lsp_format = "fallback" })
+  conform.format()
 end, { desc = "Format" })
 for lhs, scope in pairs({ uf = vim.g, uF = vim.b }) do
   vim.keymap.set("n", "<leader>" .. lhs, function()
