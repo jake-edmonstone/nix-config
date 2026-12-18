@@ -5,9 +5,9 @@ corresponding `TODO` comments in the code until each item is resolved.
 
 ## Typst docs MCP protocol stability
 
-**Status:** On 2026-12-16, installed Codex CLI 0.177.4 and
-[upstream 0.178.0](https://github.com/openai/codex/blob/rust-v0.178.0/codex-rs/features/src/lib.rs)
-still classified `mcp_2026_07_28` as under development and off by default.
+**Status:** On 2026-12-17, installed Codex CLI 0.179.0 and
+[upstream main](https://github.com/openai/codex/blob/main/codex-rs/features/src/lib.rs)
+still classified `mcp_2026_07_28` as under development. It is off by default.
 Enabling it triggers a startup warning. The unpatched server's `typst_docs`
 tool returned the official [Heading reference](https://typst.app/docs/reference/model/heading/)
 with Codex 0.175.0 on 2026-12-09.
@@ -97,6 +97,13 @@ layout snapshots and reports `nvim -S <snapshot>`. `config/rex/init.lua` restric
 the command to the editor's `osc7577` state directory. The snapshots do not store
 unsaved text or restart terminal jobs, and are not automatically pruned.
 
+Community alternatives: [jeffrom/nvim-osc7577](https://github.com/jeffrom/nvim-osc7577)
+and [nimma15/osc7577-nvim](https://github.com/nimma15/osc7577-nvim).
+Test `nvim .` followed by opening a file in mini.files before adopting either:
+restoring must not reopen the directory. Avoid copying jeffrom's 30-day
+pruning rule: an idle pane can still reference an old snapshot. On 2026-12-17,
+165 snapshots totaled 239 KiB and none was over 30 days old.
+
 Once native support is in the configured Neovim build, verify in an isolated
 Rex server that separate panes resume twice with their own layouts and a
 deliberate quit does not reopen Neovim. Then remove the local bridge and
@@ -105,7 +112,7 @@ replace or remove the Rex rule as required by the native implementation.
 ## Rex Timewarrior status integration
 
 **Status:** Blocked by missing custom status-widget support in Rex as of
-2026-12-16.
+2026-12-17.
 
 The former tmux status line displayed the active Timewarrior tag and current
 interval duration, refreshed every five seconds. The native Rex
@@ -117,6 +124,10 @@ protocol is not a general-purpose replacement for a configurable status bar.
 - Related: [Widgets?](https://discord.com/channels/1546797889009881158/1565714558062952459),
   a request for persistent custom widgets across tabs and panes. Rex deferred
   it on 2026-10-30 and mentioned future plans without giving a timeline.
+- Considered [rex-statusline](https://github.com/kenbanks-peng/rex-statusline).
+  It runs a background service and Oh My Posh to render a
+  [floating overlay per tab](https://github.com/kenbanks-peng/rex-statusline/blob/main/docs/rex-integration.md).
+  Its documented shell integrations cover Bash and Zsh, not Fish.
 - No workaround is installed: avoid nesting tmux solely for its status line
   or dedicating a Rex pane to a timer. The tmux module and its status helper
   have been removed as part of the migration to Rex; Timewarrior remains installed.
@@ -126,12 +137,16 @@ protocol is not a general-purpose replacement for a configurable status bar.
 
 ## Rex last-used session shortcut
 
-**Status:** As of 2026-12-16, the request below remains active. Cmd-L still
+**Status:** As of 2026-12-17, the macOS request remains active. Cmd-L still
 uses Lua because Rex lacks a native equivalent of tmux's `switch-client -l`.
 
 - [Last used session](https://discord.com/channels/1546797889009881158/1575442023828426884)
   tracks native support and includes the community workaround: look up a
   different session with `focus_history.reverse` and select it in the client.
+- The [Windows request](https://discord.com/channels/1546797889009881158/1582795940710981696)
+  was marked completed. On 2026-12-16 a developer announced the toggle for
+  the next Windows snapshot. This does not confirm macOS support. Check
+  `rex actions` after updates; `last_session` is our custom action.
 - This uses server-side pane focus, not the client's session-view history.
   It can miss a session that was viewed without focusing a pane and does not
   track switches between servers. `session.previous` follows sidebar order.
