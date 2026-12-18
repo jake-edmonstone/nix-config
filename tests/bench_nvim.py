@@ -1,4 +1,4 @@
-"""Compare nvim, installed LazyVim and clean Neovim in disposable PTYs."""
+"""Compare configured and clean Neovim in disposable PTYs."""
 import argparse
 import fcntl
 import struct
@@ -98,15 +98,6 @@ def prepare(root, mode):
     name = "nvim" if mode == "baseline" else mode
     cfg = base / "config" / name
     shutil.copytree(ROOT / "config" / name, cfg)
-    if mode == "nvim-old":
-        data = Path(os.getenv("XDG_DATA_HOME", Path.home() / ".local/share")) / name
-        for pkg in ("lazy.nvim", "LazyVim"):
-            if not (data / "lazy" / pkg).is_dir():
-                raise SystemExit(f"Missing installed {pkg}; refusing to bootstrap")
-        for sub in ("lazy", "site"):
-            shutil.copytree(data / sub, base / "data" / name / sub, symlinks=True)
-        lazy = cfg / "lua/config/lazy.lua"
-        lazy.write_text(lazy.read_text().replace("install = { colorscheme", "install = { missing = false, colorscheme"))
 
 
 def trial(base, suite, file, n, cold, binary=None, profile=False, probe=None, delay=0, pre_cmd=None):
@@ -127,7 +118,7 @@ def trial(base, suite, file, n, cold, binary=None, profile=False, probe=None, de
                BENCH_N=str(n), BENCH_OUT=str(out), BENCH_DIR=str(HERE),
                NVIM_LOG_FILE=str(base / "nvim.log"), TERM="xterm-256color",
                GIT_TERMINAL_PROMPT="0", GIT_ALLOW_PROTOCOL="file")
-    cmd = [binary or ("nvim-old" if mode == "nvim-old" else "nvim")]
+    cmd = [binary or "nvim"]
     if probe:
         env.update(BENCH_PROBE=probe, BENCH_DELAY=str(delay))
     if profile:
@@ -244,7 +235,7 @@ def main():
     p.add_argument("--runs", type=int)
     p.add_argument("--compare", type=Path)
     p.add_argument("--output", type=Path)
-    p.add_argument("--modes", nargs="+", choices=["clean", "nvim-old", "nvim"])
+    p.add_argument("--modes", nargs="+", choices=["clean", "nvim"])
     p.add_argument("--against", metavar="REV")
     p.add_argument("--binary", type=Path)
     p.add_argument("--pre-cmd", help="early Ex command for the candidate only")
@@ -285,7 +276,7 @@ def main():
     else:
         baseline = shutil.which("nvim")
     args.modes = ["baseline", "nvim"] if ab else args.modes or (
-        ["nvim"] if args.suite == "readiness" else ["clean", "nvim-old", "nvim"])
+        ["nvim"] if args.suite == "readiness" else ["clean", "nvim"])
     previous = json.loads(args.compare.read_text()) if args.compare else {}
     root = Path(tempfile.mkdtemp(prefix="nvim-bench-", dir="/tmp"))
     output = args.output or root / "results.json"

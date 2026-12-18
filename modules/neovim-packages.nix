@@ -7,11 +7,6 @@ let
     inherit plugin;
     optional = true;
   };
-  # LSP servers + formatters, declared declaratively instead of mason.
-  # Mason re-installs these into ~/.local/share/nvim-old/mason/bin at runtime,
-  # hooks lspconfig on BufReadPre (~15-22 ms), and creates a supplementary
-  # PATH. Managing them via nix puts them on nvim's wrapper PATH directly
-  # and lets the mason plugins be disabled (see config/nvim-old/lua/plugins/lang.lua).
   # On Darwin, clangd comes from Apple's toolchain and project environments
   # provide clang-format. Linux has no Apple toolchain, so add clang-tools to
   # the wrapper PATH there.
@@ -29,13 +24,10 @@ let
       tinymist
       # haskell-language-server
       websocat
-      typstyle # conform.nvim formatter for typst (LazyVim typst extra)
+      typstyle
       tectonic # modern LaTeX engine (~80 MB vs texlive's ~4 GB)
       mermaid-cli # mmdc — Mermaid diagrams
       vscode-langservers-extracted # json/html/css/eslint LSPs (unrelated to VSCode at runtime)
-      # LazyVim lang.nix extra expects all three: nil_ls (LSP), nixfmt (formatter
-      # via conform.nvim), statix (linter via nvim-lint). flake's `nix fmt` uses
-      # nixfmt-tree which wraps the same nixfmt binary, so output is identical.
       nil
       nixfmt
       statix
@@ -53,18 +45,6 @@ let
     vim.g.theme_mode = ${builtins.toJSON theme.mode}
     vim.g.theme = vim.json.decode([==[${builtins.toJSON theme.palette}]==])
   '';
-  oldNeovim = pkgs.wrapNeovimUnstable pkgs.neovim-unwrapped {
-    plugins = [ ];
-    wrapRc = false;
-    wrapperArgs = [
-      "--prefix"
-      "PATH"
-      ":"
-      "${tools}/bin"
-      "--add-flags"
-      "--cmd 'luafile ${pkgs.writeText "nvim-theme.lua" themeLua}'"
-    ];
-  };
   plugins = with pkgs.vimPlugins; [
     mini-nvim
     snacks-nvim
@@ -126,7 +106,6 @@ let
   ];
 in
 {
-  inherit oldNeovim;
   neovim = nixvim.legacyPackages.${pkgs.stdenv.hostPlatform.system}.makeNixvimWithModule {
     inherit pkgs;
     module = {

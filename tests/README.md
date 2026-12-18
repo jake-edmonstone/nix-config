@@ -1,14 +1,10 @@
 # Configuration Checks
 
-Run from the repository root. The Lua tests use the Neovim plugins already
-installed under its data directory; they do not install or update plugins.
+Run from the repository root with the Nix-wrapped Neovim.
 
 ```sh
 PYTHONDONTWRITEBYTECODE=1 python -m unittest discover -s tests -p 'test_*.py' -v
-NVIM_LOG_FILE=/tmp/nvim-upstream-test.log nvim-old --clean --headless -i NONE -n -l tests/test_nvim_upstream.lua "$PWD"
 NVIM_LOG_FILE=/tmp/nvim-mini-files-test.log nvim --clean --headless -i NONE -n -l tests/test_mini_files_git.lua "$PWD"
-NVIM_LOG_FILE=/tmp/nvim-mini-files-old.log nvim-old --clean --headless -i NONE -n -l tests/test_mini_files_git.lua "$PWD" nvim-old
-NVIM_LOG_FILE=/tmp/nvim-navigation-test.log nvim-old --headless -i NONE -n '+luafile tests/test_nvim_windows.lua'
 XDG_DATA_HOME="$(mktemp -d)" XDG_CACHE_HOME="$(mktemp -d)" XDG_STATE_HOME="$(mktemp -d)" NVIM_LOG_FILE=/tmp/nvim-test.log nvim --headless -i NONE -n '+luafile tests/test_nvim.lua' +qa!
 XDG_DATA_HOME="$(mktemp -d)" XDG_CACHE_HOME="$(mktemp -d)" XDG_STATE_HOME="$(mktemp -d)" NVIM_LOG_FILE=/tmp/nvim-restart.log nvim --headless -i NONE -n '+luafile tests/test_nvim_restart.lua' +qa!
 ```
@@ -19,10 +15,6 @@ coursework or create live Rex sessions. Temporary fixtures go to Trash.
 
 The mini.files test checks rendered status placement/colors, directory
 aggregation, asynchronous/cache behavior, symlinks, and an actual rename.
-The other Lua test covers native clipboard/spelling, snippet jumps and fallback,
-multicursor-aware Ctrl-L and unlimited sticky context. The window integration
-test loads real LazyVim and executes native Q and Ctrl-L/Ctrl-H keypresses,
-without any multiplexer navigation plugin.
 
 The default config test checks filetype cleanup, LSP configuration merging, prompt
 substitution, mappings, optional plugins, Typst commands and both bars.
@@ -34,8 +26,6 @@ run, without actually restarting the terminal.
 Run from the repo with the installed Nix wrappers, Python 3 and Git. The default
 editor embeds its Lua configuration. Build changes with `nix build .#nvim`
 and use `./result/bin/nvim` for the Lua checks before switching.
-LazyVim needs the existing LazyVim plugins and
-parsers. Use `--modes nvim` to avoid copying them.
 
 ```sh
 python tests/bench_nvim.py --quick
@@ -48,11 +38,9 @@ python tests/bench_nvim.py --suite startup --binary ./result/bin/nvim
 python tests/bench_nvim.py --suite readiness --runs 5
 ```
 
-The runner prints its temporary workspace. It copies configs, disables Lazy
-installation, isolates XDG directories, sets NVIM_LOG_FILE, strips Rex tokens
-and uses disposable Git projects. Trash that workspace after saving any
-results you want. LazyVim copies can take hundreds of MB. No timings are
-collected during normal editor use.
+The runner prints its temporary workspace, isolates XDG directories, sets
+NVIM_LOG_FILE, strips Rex tokens and uses disposable Git projects. Trash that
+workspace after saving results. No timings are collected during normal editor use.
 
 Both A/B flags interleave baseline and candidate in randomized order each round.
 With `--binary`, the baseline is installed nvim and the candidate is that binary.
@@ -92,8 +80,7 @@ runs with other profiled runs because tracing adds overhead.
 Compare medians across repeated runs on the same machine and power mode.
 Quick runs are smoke tests, not reliable tail estimates. JSON includes raw
 samples, skips, errors and editor versions. A dash means no observation,
-not zero. Inspect skips before comparing; the LazyVim Blink popup may
-time out under simulated input. The before column uses only prior nvim data.
+not zero. Inspect skips before comparing. The before column uses only prior nvim data.
 
 ### Focused profiling
 

@@ -52,8 +52,7 @@ Rex supports both capabilities: [maintainer confirmation](https://discord.com/ch
 A separate [large-image rendering bug](https://discord.com/channels/1546797889009881158/1567145399859544156)
 was marked completed on 2026-11-03.
 
-- `config/nvim/lua/config/ui.lua` and `config/nvim-old/lua/plugins/editor.lua`
-  set `SNACKS_GHOSTTY=true` only when
+- `config/nvim/lua/config/ui.lua` sets `SNACKS_GHOSTTY=true` only when
   `TERM_PROGRAM=rex`. This is the
   [documented environment-detection override](https://github.com/folke/snacks.nvim/blob/main/docs/image.md),
   applied inside Neovim, not a global change to terminal identity. It selects
@@ -93,11 +92,9 @@ The issue discussion points to work after 0.13, not a release commitment.
 The related [terminal-state PR](https://github.com/neovim/neovim/pull/41399)
 does not replace the local OSC 7577 bridge.
 
-The `lua/config/rex_resume.lua` bridges in `config/nvim` and `config/nvim-old`
-write private, per-instance layout snapshots and report `nvim -S <snapshot>`
-and `nvim-old -S <snapshot>`, respectively. `config/rex/init.lua` restricts
-each command to its own `osc7577` directory under the editor's state directory.
-LazyVim's Persistence sessions remain separate. The snapshots do not store
+The `config/nvim/lua/config/rex_resume.lua` bridge writes private, per-instance
+layout snapshots and reports `nvim -S <snapshot>`. `config/rex/init.lua` restricts
+the command to the editor's `osc7577` state directory. The snapshots do not store
 unsaved text or restart terminal jobs, and are not automatically pruned.
 
 Once native support is in the configured Neovim build, verify in an isolated

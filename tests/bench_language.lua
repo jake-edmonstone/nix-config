@@ -120,13 +120,7 @@ return function(b)
           end
           return
         end
-        local blink = package.loaded["blink.cmp"]
-        if blink and blink.is_visible() then
-          local item = blink.get_items()[1]
-          assert(item and item.label:match("^sqrt"), "unexpected Blink candidate")
-          shown = now()
-          blink.accept({ index = 1 })
-        elseif vim.fn.pumvisible() == 1 then
+        if vim.fn.pumvisible() == 1 then
           local info = vim.fn.complete_info({ "items", "selected" })
           assert(info.items[1].word:match("^sqrt"), "unexpected native candidate")
           shown = now()

@@ -52,10 +52,7 @@
       # for bare pkgs.nixfmt as a formatter. nixfmt-tree is the documented
       # zero-setup wrapper for exactly this case.
       formatterFor = system: (import nixpkgs { inherit system; }).nixfmt-tree;
-      editors = import ./modules/neovim-packages.nix {
-        inherit nixvim;
-        pkgs = nixpkgs.legacyPackages.aarch64-darwin;
-      };
+      editorsFor = pkgs: import ./modules/neovim-packages.nix { inherit pkgs nixvim; };
     in
     {
 
@@ -64,7 +61,7 @@
 
       # Bootstrap with the CLI from the same locked nix-darwin input.
       packages.aarch64-darwin.darwin-rebuild = nix-darwin.packages.aarch64-darwin.darwin-rebuild;
-      packages.aarch64-darwin.nvim = editors.neovim;
+      packages.aarch64-darwin.nvim = (editorsFor nixpkgs.legacyPackages.aarch64-darwin).neovim;
 
       darwinConfigurations."Jakes-MacBook" = nix-darwin.lib.darwinSystem {
         modules = [
@@ -73,15 +70,15 @@
           nix-homebrew.darwinModules.nix-homebrew
           home-manager.darwinModules.home-manager
           { nixpkgs.overlays = overlays; }
-          {
+          ({ pkgs, ... }: {
             home-manager = {
               useGlobalPkgs = true;
-              extraSpecialArgs = { inherit editors; };
+              extraSpecialArgs.editors = editorsFor pkgs;
               useUserPackages = true;
               backupFileExtension = "bak";
               users.jbedm = import ./home/darwin.nix;
             };
-          }
+          })
         ];
       };
     };
