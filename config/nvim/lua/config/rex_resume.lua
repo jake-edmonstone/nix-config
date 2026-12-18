@@ -84,7 +84,7 @@ api.nvim_create_autocmd("VimEnter", {
 api.nvim_create_autocmd({ "BufWinEnter", "BufDelete", "WinNew", "WinClosed", "WinResized", "TabNew", "TabClosed", "DirChanged" }, {
   group = group,
   callback = function()
-    if not path or leaving then
+    if vim.v.vim_did_enter == 0 or leaving then
       return
     end
     timer = timer or uv.new_timer()
