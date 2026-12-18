@@ -2,20 +2,21 @@ _:
 
 let
   inherit (import ../theme.nix) palette;
+  fd = "fd --hidden --exclude .git --strip-cwd-prefix";
 in
 
 {
   programs.fzf = {
     enable = true;
     enableFishIntegration = true;
-    defaultCommand = "fd --hidden --exclude .git --strip-cwd-prefix";
+    defaultCommand = fd;
     fileWidget = {
-      command = "fd --hidden --exclude .git --strip-cwd-prefix";
-      options = [ "--preview 'bat -n --color=always --line-range :500 {}'" ];
+      command = fd;
+      options = [ "--preview 'bat -n --color=always --line-range :500 -- {}'" ];
     };
     changeDirWidget = {
-      command = "fd --type=d --hidden --exclude .git --strip-cwd-prefix";
-      options = [ "--preview 'eza --tree --level=2 --color=always {} | head -200'" ];
+      command = "${fd} --type=d";
+      options = [ "--preview 'eza --tree --level=2 --color=always -- {} | head -200'" ];
     };
     colors = {
       fg = palette.foreground;
