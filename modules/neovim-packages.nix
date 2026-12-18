@@ -12,7 +12,6 @@ let
   # the wrapper PATH there.
   extraPackages =
     (with pkgs; [
-      typescript-language-server
       tree-sitter
       lua-language-server
       stylua
@@ -100,15 +99,10 @@ let
         python
         query
         regex
-        scss
-        svelte
         toml
-        tsx
-        typescript
         typst
         vim
         vimdoc
-        vue
         xml
         yaml
       ]
