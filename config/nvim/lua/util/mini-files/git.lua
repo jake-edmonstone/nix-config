@@ -1,6 +1,7 @@
 -- Git status integration for mini.files
 
 local api = vim.api
+local entries = require("util.mini-files.entries")
 local ns = api.nvim_create_namespace("mini_files_git")
 local function set_highlights()
   local palette = vim.g.theme
@@ -127,7 +128,7 @@ end
 
 -- The first entry may itself be a nested checkout.
 local function buffer_root(buf_id)
-  local entry = require("mini.files").get_fs_entry(buf_id, 1)
+  local entry = entries(buf_id)()
   return entry and vim.fs.root(vim.fs.dirname(entry.path), ".git")
 end
 
@@ -138,7 +139,6 @@ local function update_mini_with_git(buf_id, cwd, git_status)
       return
     end
 
-    local MiniFiles = require("mini.files")
     if buffer_root(buf_id) ~= cwd then
       return
     end
@@ -155,12 +155,8 @@ local function update_mini_with_git(buf_id, cwd, git_status)
     local directory_states = git_status.directory_states or {}
 
     local rows, has_status = {}, false
-    for i, line in ipairs(lines) do
-      local entry = MiniFiles.get_fs_entry(buf_id, i)
-      if not entry then
-        break
-      end
-
+    for entry, i in entries(buf_id) do
+      local line = lines[i]
       local relative_path = entry.path:gsub("^" .. escaped_cwd .. "/", "")
       local status = status_map_by_path[relative_path]
       if not status then

@@ -8,6 +8,7 @@
 -- (older NFS setups, some tmpfs configs).
 
 local api = vim.api
+local entries = require("util.mini-files.entries")
 local ns = api.nvim_create_namespace("mini_files_symlinks")
 local uv = vim.uv
 -- Only pending callbacks need to retain their scan token.
@@ -18,12 +19,7 @@ local function mark_symlinks(buf_id)
   local token = {}
   latest[buf_id] = token
   api.nvim_buf_clear_namespace(buf_id, ns, 0, -1)
-  local MiniFiles = require("mini.files")
-  if api.nvim_buf_line_count(buf_id) == 0 then return end
-
-  -- Every line in a mini.files buffer lives in the same directory; derive the
-  -- parent path from the first entry's path.
-  local first = MiniFiles.get_fs_entry(buf_id, 1)
+  local first = entries(buf_id)()
   if not first then return end
   local parent = vim.fn.fnamemodify(first.path, ":h")
 
@@ -49,15 +45,12 @@ local function mark_symlinks(buf_id)
       if next(links) == nil then return end
       vim.schedule(function()
         if latest[buf_id] ~= token or not api.nvim_buf_is_loaded(buf_id) then return end
-        local current = MiniFiles.get_fs_entry(buf_id, 1)
+        local current = entries(buf_id)()
         if not current or vim.fs.normalize(vim.fn.fnamemodify(current.path, ":h")) ~= vim.fs.normalize(parent) then
           return
         end
 
-        local nlines = api.nvim_buf_line_count(buf_id)
-        for i = 1, nlines do
-          local entry = MiniFiles.get_fs_entry(buf_id, i)
-          if not entry then break end
+        for entry, i in entries(buf_id) do
           if links[entry.name] then
             local line_idx = i - 1
             api.nvim_buf_set_extmark(buf_id, ns, line_idx, 0, {

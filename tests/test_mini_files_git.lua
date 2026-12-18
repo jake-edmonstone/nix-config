@@ -131,6 +131,9 @@ local ok, err = xpcall(function()
   end)
   MiniFiles.open(fixture, false)
   local buffer = api.nvim_get_current_buf()
+  -- New rows lack a filesystem entry while an asynchronous refresh is pending.
+  api.nvim_buf_set_lines(buffer, 1, 1, false, { "pending-middle" })
+  api.nvim_buf_set_lines(buffer, 0, 0, false, { "pending-first" })
   local before = api.nvim_buf_get_lines(buffer, 0, -1, false)
   equal(#requests, 1)
   respond(requests[1], output)
@@ -176,6 +179,8 @@ local ok, err = xpcall(function()
     end
   end
   assert(arrow)
+  api.nvim_buf_set_lines(buffer, 2, 3, false, {})
+  api.nvim_buf_set_lines(buffer, 0, 1, false, {})
   local referenceNs = api.nvim_create_namespace("mini_files_git_color_reference")
   local cleanRow = row(buffer, "clean.txt")
   api.nvim_buf_set_extmark(buffer, referenceNs, cleanRow - 1, 0, {
