@@ -90,7 +90,18 @@ return function(b)
 
   -- Pump real insert-mode input so queued completion keys run between polls.
   local prefix = "local value = math.sq"
+  local sent, received
+  local trace = api.nvim_create_autocmd("LspRequest", {
+    buffer = buf,
+    callback = function(ev)
+      local req = ev.data.request
+      if req.method ~= "textDocument/completion" then return end
+      if req.type == "pending" then sent, received = now(), nil end
+      if req.type == "complete" then received = now() end
+    end,
+  })
   local function complete(i)
+    sent, received = nil, nil
     api.nvim_buf_set_lines(buf, 0, 1, false, { prefix:sub(1, -4) })
     api.nvim_win_set_cursor(0, { 1, #prefix - 4 })
     local start, shown, failure, done = now()
@@ -122,6 +133,11 @@ return function(b)
           keys(info.selected == -1 and "<C-n><C-y>" or "<C-y>")
         end
         if shown then b.record(i == 1 and "completion.first_menu" or "completion.menu", shown - start) end
+        if shown and i > 1 and sent and received then
+          b.record("completion.before_request", sent - start)
+          b.record("completion.request", received - sent)
+          b.record("completion.after_response", shown - received)
+        end
       end)
       if not ok then failure, done = err, true end
       if done then keys("<Esc>") else vim.defer_fn(poll, 5) end
@@ -139,6 +155,7 @@ return function(b)
       if now() >= stop then break end
     end
   end)
+  api.nvim_del_autocmd(trace)
   local function restore()
     api.nvim_buf_set_lines(buf, 0, -1, false, lines)
     vim.bo[buf].modified = modified

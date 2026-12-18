@@ -24,9 +24,26 @@ ROOT = HERE.parent
 SUITES = ("startup", "editing", "navigation", "language", "custom", "readiness")
 PROBES = {"pairs": b"i(", "files": b" o", "whichkey": b" "}
 FILES = ("", ".", "main.lua", "flake.nix", "main.typ", "main.py", "main.cpp",
-         "main.md", "main.html", "main.ts", "Main.lean", "large.lua", "multi")
+         "main.md", "main.html", "main.ts", "test.cpp", "Main.lean", "large.lua", "multi")
 SIZE = (38, 132)
 LEAN = next(Path.home().glob(".elan/toolchains/*/bin/lean"), None)
+
+
+def writing_fixture(path):
+    typ = ['#set heading(numbering: "1.")', "= Introduction <intro>", "A result follows.", "$ x + y $", "#rect()"]
+    cpp = ["struct Point { int value; };", "int example(Point p) {", "  int result = 0;",
+           "  result += p.value;", "  return result;", "}"]
+    for i in range(100):
+        typ.extend([f"== Example {i} <example-{i}>", "",
+                    "Consider the following sequence of functions. " * 4 + "See @intro.",
+                    "$ sum_(k=1)^n k = (n (n+1))/2, quad f(x) = integral_0^x t^2 dif t $",
+                    "#emph[Proof.] The result follows by induction.", ""])
+    for i in range(300):
+        cpp.extend([f"int compute{i}(Point p) {{", "  int total = 0;",
+                    "  for (int i = 0; i < p.value; ++i) {", "    total += i;", "  }",
+                    "  return total;", "}"])
+    (path / "paper.typ").write_text("\n".join(typ) + "\n")
+    (path / "program.cpp").write_text("\n".join(cpp) + "\n")
 
 
 def fixture(path):
@@ -92,9 +109,11 @@ def prepare(root, mode):
         lazy.write_text(lazy.read_text().replace("install = { colorscheme", "install = { missing = false, colorscheme"))
 
 
-def trial(base, suite, file, n, cold, binary=None, profile=False, probe=None, delay=0):
+def trial(base, suite, file, n, cold, binary=None, profile=False, probe=None, delay=0, pre_cmd=None):
     mode = "nvim" if base.name == "baseline" else base.name
     env = os.environ.copy()
+    for key in ("BENCH_LOCAL", "BENCH_PROBE", "BENCH_PROFILE"):
+        env.pop(key, None)
     for key in ("OSC7577_TOKEN", "NVIM", "NVIM_APPNAME", "NVIM_LISTEN_ADDRESS", "REX_BLOCK", "TERM_PROGRAM"):
         env.pop(key, None)
     for key in ("config", "data", "state", "cache"):
@@ -116,6 +135,10 @@ def trial(base, suite, file, n, cold, binary=None, profile=False, probe=None, de
         cmd.extend(["--startuptime", str(out.with_suffix(".log"))])
     if mode == "clean":
         cmd.append("--clean")
+    if suite in ("styles", "brackets"):
+        cmd.extend(["-R", "--cmd", "set nomodeline"])
+    if pre_cmd:
+        cmd.extend(["--cmd", pre_cmd])
     cmd += ["-n", "-i", "NONE", "--cmd", "lua dofile(vim.env.BENCH_DIR .. '/bench_driver.lua')"]
     cmd += ["main.lua", "main.typ", "main.md"] if file == "multi" else ([file] if file else [])
     master, slave = pty.openpty()
@@ -128,6 +151,7 @@ def trial(base, suite, file, n, cold, binary=None, profile=False, probe=None, de
     os.close(slave)
     ready = None
     send_at = None
+    sent_us = None
     tail = b""
     try:
         while True:
@@ -139,6 +163,7 @@ def trial(base, suite, file, n, cold, binary=None, profile=False, probe=None, de
             if send_at is not None:
                 remaining = send_at - time.perf_counter()
                 if remaining <= 0:
+                    sent_us = time.time_ns() // 1000
                     os.write(master, PROBES[probe])
                     send_at = None
                 else:
@@ -176,6 +201,8 @@ def trial(base, suite, file, n, cold, binary=None, profile=False, probe=None, de
         os.close(master)
     result = json.loads(out.read_text())
     result["metrics"] = result["metrics"] or {}
+    if sent_us is not None and result.get("insert_us"):
+        result["metrics"][f"insert_enter.{delay}"] = [(result["insert_us"] - sent_us) / 1000]
     if result.get("error") or re.search(r"E\d+:|Lua callback:|stack traceback:", result["messages"]):
         raise RuntimeError(result)
     if suite == "startup":
@@ -203,7 +230,7 @@ def report(data, previous):
         cells = []
         for mode in modes:
             v = sorted(g.get(mode, []))
-            if key.startswith("ready.") and v:
+            if (key.startswith("ready.") or key.endswith(".visible_ratio")) and v:
                 cells.append(f"{sum(v)}/{len(v)} passed")
             else:
                 cells.append(f"{statistics.median(v):.3f}/{v[math.ceil(.95*len(v))-1]:.3f}" if v else "-")
@@ -212,7 +239,7 @@ def report(data, previous):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--suite", choices=SUITES)
+    p.add_argument("--suite", choices=(*SUITES, "stress", "reuse", "writing", "styles", "scale", "brackets", "bars", "churn"))
     p.add_argument("--quick", action="store_true")
     p.add_argument("--runs", type=int)
     p.add_argument("--compare", type=Path)
@@ -220,9 +247,27 @@ def main():
     p.add_argument("--modes", nargs="+", choices=["clean", "nvim-old", "nvim"])
     p.add_argument("--against", metavar="REV")
     p.add_argument("--binary", type=Path)
+    p.add_argument("--pre-cmd", help="early Ex command for the candidate only")
+    p.add_argument("--files", nargs="+", help="fixture names or existing Typst paths for styles")
     p.add_argument("--profile", action="store_true")
     args = p.parse_args()
-    ab = args.against or args.binary
+    if args.suite in ("stress", "reuse", "writing", "scale", "bars", "churn") and not (args.against or args.binary or args.pre_cmd):
+        args.modes = args.modes or ["nvim"]
+    ab = args.against or args.binary or args.pre_cmd
+    writing = ("paper.typ", "program.cpp")
+    if args.suite in ("styles", "brackets"):
+        if ab or args.modes or not args.files:
+            p.error("document probes require --files and the default editor")
+        args.files = [str(Path(f).resolve()) for f in args.files]
+        suffixes = (".typ", ".cpp") if args.suite == "brackets" else (".typ",)
+        if not all(f.endswith(suffixes) and Path(f).is_file() for f in args.files):
+            p.error("expected existing files: " + str(suffixes))
+        args.modes = ["nvim"]
+        args.runs = args.runs or 1
+    elif args.files:
+        allowed = {"startup": (*FILES[1:], "empty"), "writing": writing}.get(args.suite, ())
+        if not all(f in allowed for f in args.files):
+            p.error("choose --suite startup or writing and valid fixture names")
     if ab and args.modes:
         p.error("A/B comparisons use the default nvim config only")
     if args.runs is not None and args.runs < 1:
@@ -247,13 +292,27 @@ def main():
     print("Workspace:", root, "Report:", output, flush=True)
     for mode in args.modes:
         prepare(root, mode)
+        if args.suite in ("writing", "scale", "churn"):
+            writing_fixture(root / mode / "project")
     binaries = {"baseline": baseline, "nvim": args.binary}
     data = dict(modes=args.modes, platform=platform.platform(), size=SIZE, quick=args.quick,
+                nvim_path=os.path.realpath(args.binary or baseline) if args.binary or baseline else None,
                 revision=subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
-                against=args.against, baseline=baseline, binary=args.binary, profile=args.profile, runs=[], errors=[])
+                against=args.against, baseline=baseline, binary=args.binary, pre_cmd=args.pre_cmd,
+                profile=args.profile, runs=[], errors=[])
     rng = random.Random(13)
     for suite in ([args.suite] if args.suite else SUITES):
         files = (FILES[:5] if args.quick else FILES) if suite == "startup" else ("main.lua",)
+        if suite == "stress":
+            files = ("main.cpp", "main.lua", "main.typ", "main.md")
+        if suite == "reuse":
+            files = ("main.cpp", "main.lua", "main.typ", "flake.nix")
+        if suite in ("writing", "churn"):
+            files = writing
+        if suite == "scale":
+            files = ("paper.typ",)
+        if args.files:
+            files = ["" if f == "empty" else f for f in args.files]
         cases = [(file, None, 0) for file in files]
         if suite == "readiness":
             cases = [("", probe, delay) for probe in PROBES for delay in (50, 150, 250)]
@@ -271,7 +330,8 @@ def main():
                         row = trial(root / mode, suite, file, 5 if args.quick else 30,
                                     suite == "startup" and i == 0,
                                     binaries.get(mode),
-                                    args.profile and suite == "startup", probe, delay)
+                                    args.profile and suite == "startup", probe, delay,
+                                    args.pre_cmd if mode == "nvim" else None)
                         data["runs"].append(dict(mode=mode, suite=suite, **row))
                         if row["skipped"]:
                             print(mode, row["skipped"], flush=True)
