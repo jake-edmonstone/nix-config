@@ -63,18 +63,18 @@ runs with other profiled runs because tracing adds overhead.
   buffers, statusline/tabline evaluation, Lua heap, editor RSS and process
   CPU over half-second waits. Child processes are excluded. Short waits can
   include deferred setup and are not steady-state battery measurements.
-- **navigation**: mini.files with Git and symlinks, hunks, Snacks and Trouble.
+- **navigation**: mini.files with Git and symlinks, hunks, Mini pickers and Trouble.
 - **language**: Lua server readiness after the initial 120 ms delay, requests,
   completion menu and acceptance, diagnostics, StyLua and Conform. For repeated
   menus, LspRequest events split the time before sending, waiting for a reply,
   and observing the popup (5 ms polling). These are client-observed durations,
   not server CPU times. The
   1,000-item Tab test isolates the default config mapping, not end-to-end completion.
-- **custom**: prompt cancellation, which-key, native Typst commands, first
+- **custom**: prompt cancellation, mini.clue, native Typst commands, first
   Markdown decorations and mocked Rex snapshot logic (no actual session I/O).
 - **readiness**: default config and its A/B baseline only. Fresh PTYs receive
   `i(`, Space-o or Space at 50, 150 and 250 ms after the marker. Pass counts
-  reflect the pair, mini.files or which-key visible 600 ms after the input
+  reflect the pair, mini.files or mini.clue visible 600 ms after the input
   target. Misses are measurements, not harness errors.
 
 Compare medians across repeated runs on the same machine and power mode.

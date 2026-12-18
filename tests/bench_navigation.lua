@@ -84,29 +84,30 @@ return function(b)
   end)
 
   for _, source in ipairs({ "files", "grep", "git_status" }) do
-    local name, picker = "snacks." .. source
-    local function close()
-      if picker then picker:close() end
-      picker = nil
-    end
+    local name = "mini.pick." .. source
     run(name, function()
-      local snacks = require("snacks")
+      local pick = require("mini.pick")
+      local open = pick.builtin[source] or require("util.git_status").pick
       for _ = 1, rounds do
         if now() >= deadline then break end
-        b.measure(name, 1, function()
-          picker = snacks.picker[source]({
-            cwd = cwd,
-            search = source == "grep" and "local function" or nil,
-            auto_confirm = false,
-          })
-          assert(picker, "picker unavailable")
-          wait_for(function() return picker.shown and picker:current() ~= nil end)
-          vim.cmd.redraw()
-        end)
-        wait_for(function() return not picker:is_active() end)
-        close()
+        local start, elapsed = now(), nil
+        -- MiniPick blocks until selection or cancellation. Stop at the first match.
+        local function check()
+          if not pick.is_picker_active() then return end
+          if pick.get_picker_matches().current then
+            vim.cmd.redraw()
+            elapsed = (now() - start) / 1e6
+          elseif now() < math.min(deadline, start + 800e6) then
+            return vim.defer_fn(check, 5)
+          end
+          pick.stop()
+        end
+        vim.schedule(check)
+        open(source == "grep" and { pattern = "local function" } or nil)
+        assert(elapsed, "no picker results")
+        b.record(name, elapsed)
       end
-    end, close)
+    end)
   end
 
   local trouble, ns

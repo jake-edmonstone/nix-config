@@ -16,16 +16,18 @@ local function check()
 	end), "deferred mini.surround setup timed out")
 	assert(vim.fn.maparg("gsn", "n", false, true).callback == MiniSurround.update_n_lines)
 	assert(vim.fn.maparg("<C-s>", "i", false, true).desc == "vim.lsp.buf.signature_help()")
+	assert(vim.fn.maparg("[t", "n", false, true).desc == ":tprevious")
+	assert(vim.fn.maparg("]t", "n", false, true).desc == ":tnext")
 	for _, key in ipairs({
 		"  ", " sg", " fb", " sF", " uh", " uf", " gs", " gd", " ai",
 		"grr", "gri", "grt", "gO", "gra", "grn", "[b", "]b", "gd", "gD", "<C-w>d",
-		"U", "Z", "==", "c", "C", "x", "X", "[t", "]t",
+		"U", "Z", "==", "c", "C", "x", "X",
 	}) do
 		assert(vim.fn.maparg(key, "n") ~= "", "missing mapping: " .. key)
 	end
 	for _, key in ipairs({
 		"H", "L", "<C-h>", "<C-j>", "<C-k>", "<C-s>", "gr", " cd", " cD", " bu", " ci",
-		" qq", " qs", " ff", " ,", " /", "[e", "]e",
+		" qq", " qs", " ff", " ,", " /", "[e", "]e", " xt",
 	}) do
 		assert(vim.fn.maparg(key, "n") == "", "unexpected mapping: " .. key)
 	end

@@ -20,12 +20,17 @@ files.setup({
 })
 require("util.mini-files.git").setup()
 require("util.mini-files.symlinks").setup()
-vim.api.nvim_create_autocmd("FileType", {
-  pattern = "snacks_picker_input",
+
+vim.api.nvim_create_autocmd("User", {
+  pattern = "MiniPickStart",
   callback = function()
-    files.close()
+    local explorer = files.get_explorer_state()
+    if explorer and files.close() and vim.api.nvim_win_is_valid(explorer.target_window) then
+      MiniPick.set_picker_target_window(explorer.target_window)
+    end
   end,
 })
+
 vim.keymap.set("n", "<leader>o", function()
   if files.close() then
     return

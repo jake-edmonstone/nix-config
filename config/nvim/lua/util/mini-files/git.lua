@@ -96,31 +96,8 @@ local function parse_git_status(content)
   local git_status_map = {}
   local untracked_dirs = {}
   local directory_states = {}
-  local offset = 1
-
-  while offset <= #content do
-    local terminator = content:find("\0", offset, true)
-    if not terminator then
-      break
-    end
-    local record = content:sub(offset, terminator - 1)
-    offset = terminator + 1
-
-    local status = record:sub(1, 2)
-    local file_path = record:sub(4)
-    if #status == 2 and file_path ~= "" then
-      add_status(git_status_map, untracked_dirs, directory_states, status, file_path)
-
-      -- In porcelain -z output, rename/copy records are followed by the old
-      -- path as a second NUL-delimited field. The first path is the destination.
-      if status:find("[RC]") then
-        local old_path_end = content:find("\0", offset, true)
-        if not old_path_end then
-          break
-        end
-        offset = old_path_end + 1
-      end
-    end
+  for status, file_path in require("util.git_status").entries(content) do
+    add_status(git_status_map, untracked_dirs, directory_states, status, file_path)
   end
 
   return { status_map = git_status_map, untracked_dirs = untracked_dirs, directory_states = directory_states }

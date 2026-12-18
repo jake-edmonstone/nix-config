@@ -52,63 +52,59 @@ vim.keymap.set("n", "U", function()
   require("undotree").open({ command = "50vnew" })
 end, { desc = "Undo tree", silent = true })
 
-for key, action in pairs({
-  ["<space>"] = "files",
-  fr = "recent",
-  fb = "buffers",
-  sg = "grep",
-  sw = "grep_word",
-  sS = "lsp_workspace_symbols",
-  sh = "help",
-  sk = "keymaps",
-  sb = "lines",
-  sr = "resume",
-  sd = "diagnostics",
-  sD = "diagnostics_buffer",
-  sc = "command_history",
-  sC = "commands",
-  sM = "man",
-  gs = "git_status",
-  gd = "git_diff",
-  gc = "git_log",
-  gf = "git_log_file",
-  gb = "git_branches",
-}) do
-  map("<leader>" .. key, function()
-    Snacks.picker[action]()
-  end, (action:gsub("_", " ")))
+local pick = require("mini.pick")
+local extra = require("mini.extra").pickers
+
+local function map_search(key, open, desc)
+  map(key, open, desc)
+  map(key, function()
+    local lines = vim.fn.getregion(vim.fn.getpos("v"), vim.fn.getpos("."), { type = vim.fn.mode() })
+    local query = vim.fn.split(table.concat(lines, " "), [[\zs]])
+    vim.schedule(function() pick.set_picker_query(query) end)
+    open()
+  end, desc .. " (selection)", "x")
 end
 
-vim.keymap.set("n", "<leader>sF", function()
-  Snacks.picker.grep({ cwd = vim.fs.dirname(vim.api.nvim_buf_get_name(0)) })
-end, { desc = "Search current file directory" })
+map_search("<leader><space>", pick.builtin.files, "Find files")
+map_search("<leader>sg", pick.builtin.grep_live, "Grep")
+map_search("<leader>sF", function()
+  pick.builtin.grep_live(nil, { source = { cwd = vim.fs.dirname(vim.api.nvim_buf_get_name(0)) } })
+end, "Search current file directory")
+map("<leader>sw", function()
+  pick.builtin.grep({ pattern = vim.fn.expand("<cword>"), method = "plain" })
+end, "Grep word")
+map("<leader>fb", pick.builtin.buffers, "Buffers")
+map("<leader>fr", extra.oldfiles, "Recent files")
+map("<leader>sh", pick.builtin.help, "Help")
+map("<leader>sk", extra.keymaps, "Keymaps")
+map("<leader>sb", function() extra.buf_lines({ scope = "current" }) end, "Buffer lines")
+map("<leader>sr", pick.builtin.resume, "Resume picker")
+map("<leader>sd", extra.diagnostic, "Diagnostics")
+map("<leader>sD", function() extra.diagnostic({ scope = "current" }) end, "Buffer diagnostics")
+map("<leader>sc", function() extra.history({ scope = ":" }) end, "Command history")
+map("<leader>sC", extra.commands, "Commands")
+map("<leader>sM", extra.manpages, "Man pages")
 
-vim.keymap.set("x", "<leader><space>", function()
-  Snacks.picker.files({ pattern = Snacks.picker.util.visual().text })
-end, { desc = "Find files (selection)" })
-
-vim.keymap.set("x", "<leader>sg", function()
-  Snacks.picker.grep({ search = Snacks.picker.util.visual().text })
-end, { desc = "Grep (selection)" })
-
-vim.keymap.set("x", "<leader>sF", function()
-  Snacks.picker.grep({ search = Snacks.picker.util.visual().text, cwd = vim.fs.dirname(vim.api.nvim_buf_get_name(0)) })
-end, { desc = "Search current file directory (selection)" })
-
-map("<leader>gD", function()
-  Snacks.picker.git_diff({ base = "origin", group = true })
-end, "Diff against origin")
-map("<leader>gg", function()
-  Snacks.lazygit()
-end, "LazyGit")
+map("<leader>gs", function() require("util.git_status").pick() end, "Git status")
+map("<leader>gd", extra.git_hunks, "Unstaged Git hunks")
+map("<leader>gc", extra.git_commits, "Git commits")
+map("<leader>gf", function()
+  extra.git_commits({ path = vim.api.nvim_buf_get_name(0) })
+end, "File history")
+map("<leader>gb", extra.git_branches, "Git branches")
 map("<leader>go", function()
   MiniDiff.toggle_overlay(0)
 end, "Diff overlay")
-Snacks.toggle.inlay_hints():map("<leader>uh")
-Snacks.toggle.diagnostics():map("<leader>ud")
-Snacks.toggle.option("spell", { name = "Spelling" }):map("<leader>us")
-Snacks.toggle.option("wrap"):map("<leader>uw")
-Snacks.toggle.option("relativenumber"):map("<leader>uL")
+map("<leader>uh", function()
+  local filter = { bufnr = 0 }
+  vim.lsp.inlay_hint.enable(not vim.lsp.inlay_hint.is_enabled(filter), filter)
+end, "Toggle inlay hints")
+map("<leader>ud", function()
+  vim.diagnostic.enable(not vim.diagnostic.is_enabled())
+end, "Toggle diagnostics")
+map("<leader>us", "<cmd>setlocal spell!<cr>", "Toggle spelling")
+map("<leader>uw", "<cmd>setlocal wrap!<cr>", "Toggle wrap")
+map("<leader>uL", "<cmd>setlocal relativenumber!<cr>", "Toggle relative numbers")
 map("<leader>uG", function()
   MiniDiff.toggle(0)
 end, "Toggle buffer diff")
@@ -117,35 +113,31 @@ map("<leader>xX", "<cmd>Trouble diagnostics toggle filter.buf=0<cr>", "Buffer di
 map("<leader>xq", "<cmd>Trouble qflist toggle<cr>", "Quickfix")
 map("<leader>xl", "<cmd>Trouble loclist toggle<cr>", "Location list")
 map("<leader>cs", "<cmd>Trouble symbols toggle<cr>", "Symbols")
-map("<leader>xt", "<cmd>Trouble todo toggle<cr>", "Todos")
-map("<leader>st", function()
-  Snacks.picker.todo_comments()
-end, "Find todos")
-map("]t", function()
-  require("todo-comments").jump_next()
-end, "Next todo")
-map("[t", function()
-  require("todo-comments").jump_prev()
-end, "Previous todo")
 map("<leader>bd", function()
-  Snacks.bufdelete()
+  require("mini.bufremove").delete()
 end, "Delete buffer")
 map("<leader>bo", function()
-  Snacks.bufdelete.other()
+  local current = vim.api.nvim_get_current_buf()
+  for _, buf in ipairs(vim.fn.getbufinfo({ buflisted = 1 })) do
+    if buf.bufnr ~= current and buf.changed == 0 then
+      require("mini.bufremove").delete(buf.bufnr)
+    end
+  end
 end, "Delete other buffers")
 map("<Esc>", "<cmd>nohlsearch<cr><Esc>", "Clear search")
 -- Keep the native gr prefix free for rename, code actions and navigation.
-for key, action in pairs({
-  gd = "lsp_definitions",
-  gD = "lsp_declarations",
-  gO = "lsp_symbols",
-  grr = "lsp_references",
-  gri = "lsp_implementations",
-  grt = "lsp_type_definitions",
+for key, scope in pairs({
+  gd = "definition",
+  gD = "declaration",
+  gO = "document_symbol",
+  grr = "references",
+  gri = "implementation",
+  grt = "type_definition",
+  ["<leader>sS"] = "workspace_symbol_live",
 }) do
   map(key, function()
-    Snacks.picker[action]()
-  end, (action:gsub("_", " ")))
+    extra.lsp({ scope = scope })
+  end, "LSP " .. scope:gsub("_", " "))
 end
 for k, context in pairs({ i = "", c = "@cursor: ", b = "@buffer: ", d = "@diagnostic" }) do
   map("<leader>a" .. k, function()

@@ -59,9 +59,8 @@ return function(b)
   end
 
   bench("rex.snapshot_mock", rex_snapshot)
-  bench("which_key.refresh", function()
-    local buffers = require("which-key.buf")
-    return function() assert(buffers.get({ mode = "n", update = true }), "which-key disabled") end
+  bench("mini.clue.refresh", function()
+    return function() MiniClue.ensure_buf_triggers(0) end
   end)
 
   local win = api.nvim_get_current_win()

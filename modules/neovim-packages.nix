@@ -57,9 +57,7 @@ let
       };
     }))
     snacks-nvim
-    which-key-nvim
     trouble-nvim
-    todo-comments-nvim
     dracula-nvim
     catppuccin-nvim
     nvim-lspconfig

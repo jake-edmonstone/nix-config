@@ -2,7 +2,7 @@ return {
   settings = {
     Lua = {
       runtime = { version = "LuaJIT" },
-      diagnostics = { globals = { "vim", "Snacks" } },
+      diagnostics = { globals = { "vim" } },
       workspace = { checkThirdParty = false, library = { vim.env.VIMRUNTIME .. "/lua/vim" } },
     },
   },

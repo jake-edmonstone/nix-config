@@ -42,8 +42,9 @@ local function run()
     local probe = env.BENCH_PROBE
     local ok = probe == "pairs" and api.nvim_get_current_line() == "()"
     for _, win in ipairs(api.nvim_list_wins()) do
-      local ft = vim.bo[api.nvim_win_get_buf(win)].filetype
-      if (probe == "files" and ft == "minifiles") or (probe == "whichkey" and ft == "wk") then
+      local buf = api.nvim_win_get_buf(win)
+      if (probe == "files" and vim.bo[buf].filetype == "minifiles")
+        or (probe == "clue" and api.nvim_buf_get_name(buf):match("^miniclue://")) then
         ok = true
       end
     end

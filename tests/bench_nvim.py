@@ -22,7 +22,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 SUITES = ("startup", "editing", "navigation", "language", "custom", "readiness")
-PROBES = {"pairs": b"i(", "files": b" o", "whichkey": b" "}
+PROBES = {"pairs": b"i(", "files": b" o", "clue": b" "}
 FILES = ("", ".", "main.lua", "flake.nix", "main.typ", "main.py", "main.cpp",
          "main.md", "main.html", "main.ts", "test.cpp", "Main.lean", "large.lua", "multi")
 SIZE = (38, 132)

@@ -10,19 +10,26 @@ end
 require("snacks").setup({
   bigfile = { enabled = true },
   image = { enabled = true },
-  picker = {
-    enabled = true,
-    hidden = true,
-    win = {
-      input = { b = { minicompletion_disable = true } },
-      preview = { wo = { wrap = true } },
-    },
-  },
-  styles = { win = { border = "rounded" }, lazygit = { border = "rounded" } },
 })
 
 require("mini.icons").setup()
 MiniIcons.mock_nvim_web_devicons()
+require("mini.pick").setup({
+  window = {
+    config = function()
+      local width = math.floor(vim.o.columns * 0.62)
+      local height = math.floor(vim.o.lines * 0.62)
+      return {
+        anchor = "NW",
+        width = width,
+        height = height,
+        row = math.floor((vim.o.lines - height - 2) / 2),
+        col = math.floor((vim.o.columns - width - 2) / 2),
+      }
+    end,
+  },
+})
+require("mini.extra").setup()
 
 local statuscolumn = require("mini.statuscolumn")
 statuscolumn.setup({
@@ -32,10 +39,15 @@ statuscolumn.setup({
   }),
 })
 
-require("trouble").setup()
+require("mini.misc").safely("later", function() require("trouble").setup() end)
 require("mini.misc").safely("later", function()
-  local wk = require("which-key")
-  wk.setup()
+  local clue = require("mini.clue")
+  local gen = clue.gen_clues
+  local clues = { gen.g(), gen.windows(), gen.square_brackets(), gen.z(), gen.marks(), gen.registers() }
+  local triggers = { { mode = "n", keys = "<C-w>" } }
+  for _, key in ipairs({ "<Leader>", "g", "[", "]", "z", "'", "`", '"' }) do
+    table.insert(triggers, { mode = { "n", "x" }, keys = key })
+  end
   for key, name in pairs({
     a = "AI",
     b = "Buffers",
@@ -46,6 +58,11 @@ require("mini.misc").safely("later", function()
     u = "UI",
     x = "Trouble",
   }) do
-    wk.add({ { "<leader>" .. key, group = name } })
+    table.insert(clues, { mode = { "n", "x" }, keys = "<Leader>" .. key, desc = "+" .. name })
   end
+  clue.setup({
+    triggers = triggers,
+    clues = clues,
+    window = { delay = 200, config = { width = "auto" } },
+  })
 end)

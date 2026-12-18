@@ -40,7 +40,30 @@ later("later", function()
 end)
 -- Typst can install and undo buffer pairs during :restart before deferred setup.
 require("mini.pairs").setup()
-later("later", function() require("todo-comments").setup() end)
+later("later", function()
+  local groups = {}
+  for group, words in pairs({
+    MiniHipatternsTodo = { "TODO" },
+    MiniHipatternsFixme = { "FIX", "FIXME", "BUG", "FIXIT", "ISSUE" },
+    MiniHipatternsHack = { "HACK", "WARN", "WARNING", "XXX" },
+    MiniHipatternsNote = { "NOTE", "INFO", "PERF", "OPTIM", "PERFORMANCE", "OPTIMIZE", "TEST", "TESTING", "PASSED", "FAILED" },
+  }) do
+    for _, word in ipairs(words) do groups[word] = group end
+  end
+
+  require("mini.hipatterns").setup({
+    highlighters = {
+      todo = {
+        pattern = "%f[%w_]()%u+()%s*:",
+        group = function(buf, word, data)
+          if not groups[word] then return end
+          local node = vim.treesitter.get_node({ bufnr = buf, pos = { data.line - 1, data.from_col - 1 } })
+          if node and node:type():find("comment") then return groups[word] end
+        end,
+      },
+    },
+  })
+end)
 
 -- Load optional plugins once; buffer-local mappings live in after/ftplugin.
 vim.api.nvim_create_autocmd("FileType", {

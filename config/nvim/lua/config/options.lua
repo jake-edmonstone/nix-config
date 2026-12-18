@@ -1,5 +1,3 @@
-vim.g.snacks_animate = false
-
 vim.o.autoread = true
 vim.opt.spellfile = { vim.fn.stdpath("data") .. "/spell/en.utf-8.add" }
 vim.o.winborder = "rounded"

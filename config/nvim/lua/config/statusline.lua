@@ -12,13 +12,6 @@ vim.api.nvim_create_autocmd({ "LspAttach", "LspDetach" }, {
 })
 
 local sl = require("mini.statusline")
--- which-key waits for input on visual entry (folke/which-key.nvim#1077).
-vim.api.nvim_create_autocmd("ModeChanged", {
-  pattern = { "*:V", "*:\22" },
-  callback = vim.schedule_wrap(function()
-    vim.cmd.redrawstatus()
-  end),
-})
 local count_hl = {
   ["+"] = "MiniDiffSignAdd",
   ["~"] = "MiniDiffSignChange",

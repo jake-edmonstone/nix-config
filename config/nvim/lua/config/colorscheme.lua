@@ -23,10 +23,6 @@ local overrides = {
   MiniFilesNormal = { bg = "NONE" },
   MiniFilesBorder = { bg = "NONE" },
   TreesitterContextBottom = { underline = true, sp = palette.comment },
-
-  SnacksDiffAddLineNr = { fg = palette.green, bg = "NONE" },
-  SnacksDiffDeleteLineNr = { fg = palette.red, bg = "NONE" },
-  SnacksDiffContextLineNr = { fg = palette.comment, bg = "NONE" },
 }
 
 if is_dark then
@@ -34,8 +30,7 @@ if is_dark then
   overrides.MiniDiffSignChange = { link = "GitSignsChange" }
   overrides.MiniDiffSignDelete = { link = "GitSignsDelete" }
 
-  -- Match Delta's `plus-style` and `minus-style` for diff lines. Snacks
-  -- overlays syntax colors on code, so the background carries the add/remove cue.
+  -- Match Delta's diff backgrounds.
   overrides.DiffAdd = { bg = "#002800", fg = "#F8F8F2" }
   overrides.DiffDelete = { bg = "#3f0001", fg = "#F8F8F2" }
 
