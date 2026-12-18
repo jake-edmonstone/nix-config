@@ -3,6 +3,28 @@
 Temporary workarounds and blocked updates in this configuration. Keep the
 corresponding `TODO` comments in the code until each item is resolved.
 
+## mini.nvim 0.19.0 in nixpkgs
+
+**Status:** [mini.nvim 0.19.0](https://github.com/nvim-mini/mini.nvim/releases/tag/v0.19.0)
+was released on 2026-12-17. On 2026-12-18, the locked package,
+[nixpkgs master](https://github.com/NixOS/nixpkgs/blob/master/pkgs/applications/editors/vim/plugins/generated.nix)
+and [nixpkgs-unstable](https://github.com/NixOS/nixpkgs/blob/nixpkgs-unstable/pkgs/applications/editors/vim/plugins/generated.nix)
+still packaged `vimPlugins.mini-nvim` at 0.18.0.
+The editor temporarily pins 0.19.0 in `modules/neovim-packages.nix`.
+
+- Check `vimPlugins.mini-nvim.version` on upstream `nixpkgs-unstable`, not
+  just the lockfile. Master is an early signal. When unstable reaches 0.19.0
+  or newer, flag that it's time to run `nix flake update nixpkgs` and
+  replace the entire `mini-nvim.overrideAttrs` expression with plain
+  `mini-nvim` so future updates follow nixpkgs again.
+- After updating, run `nix build .#nvim` and the [Neovim checks](tests/README.md)
+  against the new wrapper. Verify completion, mini.files decorations, both
+  bars and wrapped diff overlays (`<leader>go`) on long Typst lines.
+- Keep [mini.statuscolumn](https://github.com/nvim-mini/mini.nvim/blob/v0.19.0/doc/mini-statuscolumn.txt)
+  enabled when removing the pin. We chose its wrap and virtual-line markers
+  after testing Typst and C++ on 2026-12-18. It preserved diagnostic priority
+  and gutter width, adding about 0.13 ms per synthetic full redraw.
+
 ## Typst docs MCP protocol stability
 
 **Status:** On 2026-12-17, installed Codex CLI 0.179.0 and

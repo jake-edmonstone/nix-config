@@ -24,6 +24,14 @@ require("snacks").setup({
 require("mini.icons").setup()
 MiniIcons.mock_nvim_web_devicons()
 
+local statuscolumn = require("mini.statuscolumn")
+statuscolumn.setup({
+  content = statuscolumn.gen_content.main({
+    { ltype = "virt", lnum = "•" },
+    { ltype = "wrap", lnum = "↳" },
+  }),
+})
+
 require("trouble").setup()
 require("mini.misc").safely("later", function()
   local wk = require("which-key")
