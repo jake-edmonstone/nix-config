@@ -47,6 +47,41 @@ in
         _tide_print_item context $context
       '';
 
+      _tide_item_fastgit = ''
+        # Tide only caches this color for its built-in git item.
+        set -gx _tide_location_color (set_color $tide_git_color_branch)
+
+        # Use Tide's own operation labels, detached HEAD and worktree handling.
+        path filter $_tide_parent_dirs[-1..1]/.git | read -l gdir
+        if not test -d "$gdir"; or set -q GIT_DIR; or path is $gdir/{rebase-merge,rebase-apply,MERGE_HEAD,CHERRY_PICK_HEAD,REVERT_HEAD,BISECT_LOG}
+          _tide_item_git
+          return
+        end
+
+        set -l data (git --no-optional-locks status --porcelain=v2 --branch --show-stash 2>/dev/null)
+        if not string match -qr '^# branch\.head (?<branch>.+)$' -- $data; or test "$branch" = '(detached)'; or string match -qr '^u ' -- $data
+          _tide_item_git
+          return
+        end
+
+        set -l location (string shorten -"$tide_git_truncation_strategy"m$tide_git_truncation_length -- "$branch")
+        string match -qr '^# branch\.ab \+(?:0|(?<ahead>\d+)) -(?:0|(?<behind>\d+))$' -- $data
+        string match -qr '^# stash (?<stash>\d+)$' -- $data
+        string match -r '^[12] [^.]. ' -- $data | count | string match -v 0 | read -l staged
+        string match -r '^[12] .[^.] ' -- $data | count | string match -v 0 | read -l dirty
+        string match -r '^\? ' -- $data | count | string match -v 0 | read -l untracked
+        if test -n "$staged$dirty$untracked"
+          set -g tide_git_bg_color $tide_git_bg_color_unstable
+        end
+
+        _tide_print_item git $_tide_location_color$tide_git_icon' ' (set_color white; echo -ns $_tide_location_color$location
+          set_color $tide_git_color_upstream; echo -ns ' ⇣'$behind ' ⇡'$ahead
+          set_color $tide_git_color_stash; echo -ns ' *'$stash
+          set_color $tide_git_color_staged; echo -ns ' +'$staged
+          set_color $tide_git_color_dirty; echo -ns ' !'$dirty
+          set_color $tide_git_color_untracked; echo -ns ' ?'$untracked)
+      '';
+
       _tide_item_nix_shell = ''
         set -l nix_shell_label
 
@@ -126,7 +161,7 @@ in
 
       # Tide renders in a separate `fish -c` process, so its configuration
       # must use Tide's intended universal scope to be visible there.
-      set -U tide_left_prompt_items context pwd git jobs python nix_shell cmd_duration status newline character
+      set -U tide_left_prompt_items context pwd fastgit jobs python nix_shell cmd_duration status newline character
       set -U tide_right_prompt_items
       set -U tide_prompt_add_newline_before true
       set -U tide_prompt_transient_enabled false
