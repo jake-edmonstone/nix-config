@@ -51,7 +51,7 @@
       # without the "passing directories is deprecated" warning current nix emits
       # for bare pkgs.nixfmt as a formatter. nixfmt-tree is the documented
       # zero-setup wrapper for exactly this case.
-      formatterFor = system: (import nixpkgs { inherit system; }).nixfmt-tree;
+      formatterFor = system: nixpkgs.legacyPackages.${system}.nixfmt-tree;
       editorsFor = pkgs: import ./modules/neovim-packages.nix { inherit pkgs nixvim; };
     in
     {

@@ -10,7 +10,7 @@
 
   programs.fish.interactiveShellInit = lib.mkOrder 680 ''
     source ${
-      pkgs.runCommand "zoxide-init-fish" { } ''
+      pkgs.runCommandLocal "zoxide-init-fish" { } ''
         ${pkgs.zoxide}/bin/zoxide init fish > $out
       ''
     }
