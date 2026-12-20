@@ -80,17 +80,17 @@ local function check()
 	local function color(group)
 		return api.nvim_get_hl(0, { name = group, link = false }).fg
 	end
-	assert(color("LabIndicator") == tonumber(vim.g.theme.purple:sub(2), 16))
-	for _, group in ipairs({ "MiniTablineModifiedCurrent", "MiniTablineModifiedHidden", "LabModified" }) do
+	assert(color("TablineIndicator") == tonumber(vim.g.theme.purple:sub(2), 16))
+	for _, group in ipairs({ "MiniTablineModifiedCurrent", "MiniTablineModifiedHidden", "StatuslineModified" }) do
 		assert(color(group) == tonumber(vim.g.theme.yellow:sub(2), 16), group)
 	end
-	assert(tabs.tabline():find("LabIndicator#▎%%#MiniTablineModifiedCurrent#"))
+	assert(tabs.tabline():find("TablineIndicator#▎%%#MiniTablineModifiedCurrent#"))
 	local icon, hl = MiniIcons.get("file", path)
 	assert(tabs.tabline():find("%#" .. hl .. "#" .. icon .. "%#MiniTablineModifiedCurrent#", 1, true))
-	assert(MiniStatusline.active():find("/%#LabModified#%t ●", 1, true))
+	assert(MiniStatusline.active():find("/%#StatuslineModified#%t ●", 1, true))
 	vim.cmd.enew()
 	assert(tabs.tabline():find("MiniTablineModifiedHidden"))
-	assert(tabs.tabline():find("LabSeparator#▏%%#MiniTablineModifiedHidden#"))
+	assert(tabs.tabline():find("TablineSeparator#▏%%#MiniTablineModifiedHidden#"))
 	local ns = api.nvim_create_namespace("nvim-test")
 	vim.diagnostic.set(ns, typst, {
 		{ lnum = 0, col = 0, message = "error", severity = vim.diagnostic.severity.ERROR },

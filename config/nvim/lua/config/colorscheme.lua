@@ -67,13 +67,13 @@ local function apply_bar_highlights()
     Other = cyan,
   }) do
     vim.api.nvim_set_hl(0, "MiniStatuslineMode" .. mode, { fg = black, bg = color, bold = true })
-    vim.api.nvim_set_hl(0, "LabAccent" .. mode, { fg = color })
+    vim.api.nvim_set_hl(0, "StatuslineAccent" .. mode, { fg = color })
   end
-  vim.api.nvim_set_hl(0, "LabModified", { fg = yellow, bold = true })
-  vim.api.nvim_set_hl(0, "LabPath", { fg = white })
-  vim.api.nvim_set_hl(0, "LabFilename", { fg = white, bold = true })
-  vim.api.nvim_set_hl(0, "LabIndicator", { fg = purple })
-  vim.api.nvim_set_hl(0, "LabSeparator", { fg = palette.comment })
+  vim.api.nvim_set_hl(0, "StatuslineModified", { fg = yellow, bold = true })
+  vim.api.nvim_set_hl(0, "StatuslinePath", { fg = white })
+  vim.api.nvim_set_hl(0, "StatuslineFilename", { fg = white, bold = true })
+  vim.api.nvim_set_hl(0, "TablineIndicator", { fg = purple })
+  vim.api.nvim_set_hl(0, "TablineSeparator", { fg = palette.comment })
   for _, state in ipairs({ "Current", "Visible", "Hidden" }) do
     local selected = state == "Current"
     vim.api.nvim_set_hl(0, "MiniTabline" .. state, {

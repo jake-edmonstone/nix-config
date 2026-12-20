@@ -8,7 +8,7 @@ return function(b)
       count = count + 1
       local buf = api.nvim_create_buf(true, false)
       api.nvim_buf_set_name(buf, "chapter" .. count .. ".typ")
-      vim.b[buf].lab_badges = "  1"
+      vim.b[buf].tabline_badges = "  1"
     end
     vim.wait(100, function() return false end)
     for _, mode in ipairs({ "custom", "stock", "off" }) do

@@ -6,8 +6,8 @@ vim.api.nvim_create_autocmd("DiagnosticChanged", {
     local counts = vim.diagnostic.count(ev.buf)
     local errors, warnings = counts[vim.diagnostic.severity.ERROR], counts[vim.diagnostic.severity.WARN]
     local badges = (errors and "  " .. errors or "") .. (warnings and "  " .. warnings or "")
-    if vim.b[ev.buf].lab_badges ~= badges then
-      vim.b[ev.buf].lab_badges = badges
+    if vim.b[ev.buf].tabline_badges ~= badges then
+      vim.b[ev.buf].tabline_badges = badges
       vim.cmd.redrawtabline()
     end
   end,
@@ -20,7 +20,7 @@ tabs.setup({
     icons[buf] = { marker = marker, icon = icon, hl = hl }
     local modified = vim.bo[buf].modified
     if modified then label = label .. " ●" end
-    local badges = vim.b[buf].lab_badges
+    local badges = vim.b[buf].tabline_badges
     if badges and badges ~= "" and vim.diagnostic.is_enabled({ bufnr = buf }) then
       label = label .. badges
     end
@@ -37,7 +37,7 @@ function M.tabline()
   line = line:gsub(prefix, function(style, click, id, marker, icon)
     local tab = icons[tonumber(id)]
     if marker ~= tab.marker or icon ~= tab.icon then return nil end
-    local indicator = marker == "▎" and "%#LabIndicator#" or "%#LabSeparator#"
+    local indicator = marker == "▎" and "%#TablineIndicator#" or "%#TablineSeparator#"
     return click .. indicator .. marker .. style .. " %#" .. tab.hl .. "#" .. icon .. style .. " "
   end)
   if not line:find("", 1, true) and not line:find("", 1, true) then return line end
