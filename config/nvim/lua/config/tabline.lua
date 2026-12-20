@@ -41,12 +41,15 @@ function M.tabline()
     return click .. indicator .. marker .. style .. " %#" .. tab.hl .. "#" .. icon .. style .. " "
   end)
   if not line:find("", 1, true) and not line:find("", 1, true) then return line end
-  return (line:gsub("(%%#MiniTabline%a+#)([^%%]*)", function(style, label)
+  -- Shield literal %% from the format parser. Filenames cannot contain NUL.
+  line = line:gsub("%%%%", "\0")
+  line = line:gsub("(%%#MiniTabline%a+#)([^%%]*)", function(style, label)
     return style .. label:gsub(" (%S+) (%d+)", function(icon, count)
       local hl = icon == "" and "DiagnosticError" or icon == "" and "DiagnosticWarn"
       if hl then return " %#" .. hl .. "#" .. icon .. " " .. count .. style end
     end)
-  end))
+  end)
+  return (line:gsub("%z", "%%%%"))
 end
 vim.o.tabline = "%!v:lua.require'config.tabline'.tabline()"
 
