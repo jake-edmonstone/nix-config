@@ -25,6 +25,21 @@ The editor temporarily pins 0.19.0 in `modules/neovim-packages.nix`.
   after testing Typst and C++ on 2026-12-18. It preserved diagnostic priority
   and gutter width, adding about 0.13 ms per synthetic full redraw.
 
+## Git status in mini.files
+
+**Status:** The [mini.files documentation](https://github.com/nvim-mini/mini.nvim/blob/main/doc/mini-files.txt)
+leaves Git status to user-defined extmarks. The [April 2024 discussion](https://www.reddit.com/r/neovim/comments/1c37m7c/)
+highlights the performance concerns. A [follow-up discussion](https://www.reddit.com/r/neovim/comments/1cfd5w1/)
+mentions a possible `mini.extra` integration, not a release commitment.
+
+- Watch [mini.nvim releases](https://github.com/nvim-mini/mini.nvim/releases) for
+  Git decorations in the explorer itself, not just a Git picker.
+- Before replacing `config/nvim/lua/util/mini-files/git.lua`, verify staged,
+  unstaged and mixed changes, parent directory indicators, and alignment in
+  directories with no changes. Check rapid navigation for stale signs or lag
+  using `tests/test_mini_files_git.lua` and the navigation benchmark.
+- Keep `config/nvim/lua/util/git_status.lua` while the `<leader>gs` picker uses it.
+
 ## Typst docs MCP protocol stability
 
 **Status:** On 2026-12-17, installed Codex CLI 0.179.0 and
@@ -110,7 +125,8 @@ The Mac may be presenting a local Touch ID dialog that the remote client cannot 
 **Status:** As of 2026-12-16, native OSC 7577 support is still pending in
 [neovim/neovim#42995](https://github.com/neovim/neovim/issues/42995).
 
-The issue discussion points to work after 0.13, not a release commitment.
+The [Neovim 0.13 announcement](https://neovim.io/news/release-0.13/#whither)
+lists session redesign and OSC 7577 among the 0.14 topics, not as a release commitment.
 The related [terminal-state PR](https://github.com/neovim/neovim/pull/41399)
 does not replace the local OSC 7577 bridge.
 
