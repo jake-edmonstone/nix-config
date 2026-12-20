@@ -11,12 +11,15 @@ return function(b)
   end)
   assert(vim.bo.filetype == ft and api.nvim_buf_get_name(0) ~= original)
   if ft ~= "cpp" then return end
-  api.nvim_buf_set_lines(0, 0, -1, false, { "", "int first() { return 1; }", "", "int second() { return 2; }" })
+  assert(vim.wait(1500, function() return MiniAi ~= nil end), "mini.ai setup timed out")
+  api.nvim_buf_set_lines(0, 0, -1, false, { "int first() {", "  return 1;", "}", "int second() {", "  return 2;", "}" })
   for i, name in ipairs({ "first", "next" }) do
-    b.measure("cpp." .. name .. "_motion", 1, function()
-      vim.cmd("normal ]f")
+    local start = 3 * i - 2
+    api.nvim_win_set_cursor(0, { start + 1, 2 })
+    b.measure("cpp." .. name .. "_mini_ai_motion", 1, function()
+      vim.cmd("normal g[f")
       vim.cmd.redraw()
     end)
-    assert(vim.fn.line(".") == 2 * i, "expected ]f to reach function " .. i)
+    assert(vim.fn.line(".") == start, "expected g[f to reach function " .. i)
   end
 end

@@ -5,24 +5,19 @@ end
 -- move cursor back after yank in visual mode
 vim.keymap.set("x", "y", "ygv<Esc>", { silent = true, desc = "Yank without moving cursor" })
 
--- make changing in any mode not replace register
-vim.keymap.set({ "n", "x" }, "c", '"_c', { silent = true, desc = "Change (black hole)" })
-vim.keymap.set({ "n", "x" }, "C", '"_C', { silent = true, desc = "Change to EOL (black hole)" })
-vim.keymap.set("n", "x", '"_x', { silent = true, desc = "Delete char (black hole)" })
-vim.keymap.set("n", "X", '"_X', { silent = true, desc = "Backspace (black hole)" })
+-- Discard by default, but honor explicit registers like "ax and "bciw.
+for _, key in ipairs({ "c", "C", "x", "X" }) do
+  local modes = key:lower() == "c" and { "n", "x" } or "n"
+  vim.keymap.set(modes, key, function()
+    return vim.v.register == '"' and '"_' .. key or key
+  end, { expr = true, silent = true })
+end
 
 for _, key in ipairs({ "j", "k" }) do
   vim.keymap.set({ "n", "x" }, key, function()
     return vim.v.count == 0 and "g" .. key or key
   end, { expr = true, silent = true })
 end
-
--- indent entire file preserving cursor position
-vim.keymap.set("n", "==", function()
-  local cur = vim.api.nvim_win_get_cursor(0)
-  vim.cmd.normal({ "gg=G", bang = true })
-  vim.api.nvim_win_set_cursor(0, cur)
-end, { desc = "Indent whole file", silent = true })
 
 -- Spell fix: single key, replaces ZZ/ZQ which are redundant with :w/:q
 vim.keymap.set("n", "Z", "1z=", { silent = true, desc = "Replace with first spelling suggestion" })
@@ -31,21 +26,7 @@ vim.keymap.set("n", "Z", "1z=", { silent = true, desc = "Replace with first spel
 vim.keymap.set("n", "<C-u>", "<C-u>zz", { silent = true, desc = "Half-page up (centered)" })
 vim.keymap.set("n", "<C-d>", "<C-d>zz", { silent = true, desc = "Half-page down (centered)" })
 
--- async git conflict markers to quickfix
-vim.keymap.set("n", "<leader>gq", function()
-  vim.system(
-    { "git", "diff", "--check", "--relative" },
-    { text = true },
-    vim.schedule_wrap(function(result)
-      vim.fn.setqflist({}, " ", {
-        title = "Git Conflicts",
-        lines = vim.split(result.stdout or "", "\n"),
-        efm = "%f:%l: %m",
-      })
-      vim.cmd("copen")
-    end)
-  )
-end, { desc = "Git conflicts to quickfix" })
+map("<leader>gq", function() require("util.git_status").check() end, "Check unstaged diff")
 
 vim.keymap.set("n", "U", function()
   vim.cmd.packadd("nvim.undotree") -- built-in optional plugin; load on first press
@@ -74,13 +55,14 @@ map("<leader>sw", function()
   pick.builtin.grep({ pattern = vim.fn.expand("<cword>"), method = "plain" })
 end, "Grep word")
 map("<leader>fb", pick.builtin.buffers, "Buffers")
-map("<leader>fr", extra.oldfiles, "Recent files")
+map("<leader>fr", extra.visit_paths, "Visited files (cwd)")
+map("<leader>fR", function() extra.visit_paths({ cwd = "" }) end, "Visited files (all)")
 map("<leader>sh", pick.builtin.help, "Help")
 map("<leader>sk", extra.keymaps, "Keymaps")
 map("<leader>sb", function() extra.buf_lines({ scope = "current" }) end, "Buffer lines")
 map("<leader>sr", pick.builtin.resume, "Resume picker")
-map("<leader>sd", extra.diagnostic, "Diagnostics")
-map("<leader>sD", function() extra.diagnostic({ scope = "current" }) end, "Buffer diagnostics")
+map("<leader>sd", function() extra.diagnostic({ scope = "current" }) end, "Buffer diagnostics")
+map("<leader>sD", extra.diagnostic, "All diagnostics")
 map("<leader>sc", function() extra.history({ scope = ":" }) end, "Command history")
 map("<leader>sC", extra.commands, "Commands")
 map("<leader>sM", extra.manpages, "Man pages")
@@ -108,11 +90,6 @@ map("<leader>uL", "<cmd>setlocal relativenumber!<cr>", "Toggle relative numbers"
 map("<leader>uG", function()
   MiniDiff.toggle(0)
 end, "Toggle buffer diff")
-map("<leader>xx", "<cmd>Trouble diagnostics toggle<cr>", "Diagnostics")
-map("<leader>xX", "<cmd>Trouble diagnostics toggle filter.buf=0<cr>", "Buffer diagnostics")
-map("<leader>xq", "<cmd>Trouble qflist toggle<cr>", "Quickfix")
-map("<leader>xl", "<cmd>Trouble loclist toggle<cr>", "Location list")
-map("<leader>cs", "<cmd>Trouble symbols toggle<cr>", "Symbols")
 map("<leader>bd", function()
   require("mini.bufremove").delete()
 end, "Delete buffer")
@@ -125,20 +102,38 @@ map("<leader>bo", function()
   end
 end, "Delete other buffers")
 map("<Esc>", "<cmd>nohlsearch<cr><Esc>", "Clear search")
--- Keep the native gr prefix free for rename, code actions and navigation.
-for key, scope in pairs({
-  gd = "definition",
-  gD = "declaration",
-  gO = "document_symbol",
-  grr = "references",
-  gri = "implementation",
-  grt = "type_definition",
-  ["<leader>sS"] = "workspace_symbol_live",
-}) do
-  map(key, function()
-    extra.lsp({ scope = scope })
-  end, "LSP " .. scope:gsub("_", " "))
-end
+-- Overlay native motions only while a supporting client is attached.
+local lsp_pickers = {
+  gd = { "definition", "textDocument/definition" },
+  gD = { "declaration", "textDocument/declaration" },
+  gO = { "document_symbol", "textDocument/documentSymbol" },
+  grr = { "references", "textDocument/references" },
+  gri = { "implementation", "textDocument/implementation" },
+  grt = { "type_definition", "textDocument/typeDefinition" },
+  ["<leader>sS"] = { "workspace_symbol_live", "workspace/symbol" },
+}
+vim.api.nvim_create_autocmd({ "LspAttach", "LspDetach" }, {
+  group = vim.api.nvim_create_augroup("LspPickers", { clear = true }),
+  callback = function(ev)
+    local clients = vim.lsp.get_clients({ bufnr = ev.buf })
+    local departing = ev.event == "LspDetach" and ev.data.client_id
+    vim.api.nvim_buf_call(ev.buf, function()
+      for key, spec in pairs(lsp_pickers) do
+        local scope, method = unpack(spec)
+        local supported = vim.iter(clients):any(function(client)
+          return client.id ~= departing and client:supports_method(method, ev.buf)
+        end)
+        local current = vim.fn.maparg(key, "n", false, true)
+        local desc = "LSP " .. scope:gsub("_", " ")
+        if supported and current.buffer ~= 1 then
+          vim.keymap.set("n", key, function() extra.lsp({ scope = scope }) end, { buffer = ev.buf, desc = desc })
+        elseif not supported and current.buffer == 1 and current.desc == desc then
+          vim.keymap.del("n", key, { buffer = ev.buf })
+        end
+      end
+    end)
+  end,
+})
 for k, context in pairs({ i = "", c = "@cursor: ", b = "@buffer: ", d = "@diagnostic" }) do
   map("<leader>a" .. k, function()
     require("util.prompt").ask(context)
@@ -147,6 +142,3 @@ end
 map("<leader>ai", function()
   require("util.prompt").ask("@selection: ")
 end, "Prompt about selection", "x")
-map("<leader>ap", function()
-  require("util.prompt").select_prompt()
-end, "Select prompt", { "n", "x" })

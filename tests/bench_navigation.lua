@@ -83,11 +83,23 @@ return function(b)
     end)
   end)
 
-  for _, source in ipairs({ "files", "grep", "git_status" }) do
+  for _, source in ipairs({ "files", "grep", "git_status", "diagnostic" }) do
     local name = "mini.pick." .. source
+    local ns
     run(name, function()
       local pick = require("mini.pick")
-      local open = pick.builtin[source] or require("util.git_status").pick
+      local open = pick.builtin[source]
+      if source == "git_status" then
+        open = require("util.git_status").pick
+      elseif source == "diagnostic" then
+        ns = api.nvim_create_namespace("bench_navigation")
+        local items = {}
+        for i = 1, 100 do
+          items[i] = { lnum = i - 1, col = 0, message = "Bench diagnostic " .. i }
+        end
+        vim.diagnostic.set(ns, main, items)
+        open = function() require("mini.extra").pickers.diagnostic({ scope = "current" }) end
+      end
       for _ = 1, rounds do
         if now() >= deadline then break end
         local start, elapsed = now(), nil
@@ -107,32 +119,8 @@ return function(b)
         assert(elapsed, "no picker results")
         b.record(name, elapsed)
       end
+    end, function()
+      if ns then vim.diagnostic.reset(ns, main) end
     end)
   end
-
-  local trouble, ns
-  local opts = { mode = "diagnostics", filter = { buf = main }, focus = false }
-  run("trouble.diagnostics", function()
-    trouble = require("trouble")
-    ns = api.nvim_create_namespace("bench_navigation")
-    local items = {}
-    for i = 1, 100 do
-      items[i] = { lnum = i - 1, col = 0, message = "Bench diagnostic " .. i }
-    end
-    vim.diagnostic.set(ns, main, items)
-    for _ = 1, rounds do
-      if now() >= deadline then break end
-      b.measure("trouble.diagnostics", 1, function()
-        trouble.open(opts)
-        wait_for(function()
-          return trouble.is_open(opts) and #trouble.get_items(opts) >= #items
-        end)
-        vim.cmd.redraw()
-      end)
-      trouble.close(opts)
-    end
-  end, function()
-    if ns then vim.diagnostic.reset(ns, main) end
-    if trouble then trouble.close(opts) end
-  end)
 end

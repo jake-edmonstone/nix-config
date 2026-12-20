@@ -63,7 +63,7 @@ runs with other profiled runs because tracing adds overhead.
   buffers, statusline/tabline evaluation, Lua heap, editor RSS and process
   CPU over half-second waits. Child processes are excluded. Short waits can
   include deferred setup and are not steady-state battery measurements.
-- **navigation**: mini.files with Git and symlinks, hunks, Mini pickers and Trouble.
+- **navigation**: mini.files with Git and symlinks, hunks and Mini pickers including diagnostics.
 - **language**: Lua server readiness after the initial 120 ms delay, requests,
   completion menu and acceptance, diagnostics, StyLua and Conform. For repeated
   menus, LspRequest events split the time before sending, waiting for a reply,
@@ -181,7 +181,7 @@ python -B tests/bench_nvim.py --suite startup --files main.lua --pre-cmd 'let g:
   times include trace logging and delivery of the PTY marker. Check terminal
   dimensions in the JSON before comparing. Headless has no terminal negotiation.
 - `reuse`: opens a second copy of each fixture in-process and checks the first
-  two C++ function jumps. Excludes asynchronous language server readiness.
+  two Mini.ai `g[f` jumps to enclosing C++ functions. Excludes asynchronous language server readiness.
 - `stress`: compares long-line scroll and bracket redraws across 2,300-line
   fixtures, one setting at a time. Baseline is repeated to expose warmup.
   Measures synchronous work, not delayed callbacks or terminal paint. Turning

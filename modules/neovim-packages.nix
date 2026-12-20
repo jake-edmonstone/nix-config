@@ -57,7 +57,6 @@ let
       };
     }))
     snacks-nvim
-    trouble-nvim
     dracula-nvim
     catppuccin-nvim
     nvim-lspconfig

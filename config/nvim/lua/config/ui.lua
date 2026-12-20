@@ -1,3 +1,5 @@
+local safely = require("mini.misc").safely
+
 vim.opt.messagesopt:append("timeout:2000")
 require("vim._core.ui2").enable({
   msg = { targets = "msg" },
@@ -30,6 +32,7 @@ require("mini.pick").setup({
   },
 })
 require("mini.extra").setup()
+require("mini.visits").setup()
 
 local statuscolumn = require("mini.statuscolumn")
 statuscolumn.setup({
@@ -39,8 +42,7 @@ statuscolumn.setup({
   }),
 })
 
-require("mini.misc").safely("later", function() require("trouble").setup() end)
-require("mini.misc").safely("later", function()
+safely("later", function()
   local clue = require("mini.clue")
   local gen = clue.gen_clues
   local clues = { gen.g(), gen.windows(), gen.square_brackets(), gen.z(), gen.marks(), gen.registers() }
@@ -56,7 +58,6 @@ require("mini.misc").safely("later", function()
     g = "Git",
     s = "Search",
     u = "UI",
-    x = "Trouble",
   }) do
     table.insert(clues, { mode = { "n", "x" }, keys = "<Leader>" .. key, desc = "+" .. name })
   end
