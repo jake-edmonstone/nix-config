@@ -1,5 +1,5 @@
 vim.o.complete = ".,w"
-vim.opt.completeopt = "menuone,noselect,fuzzy"
+vim.o.completeopt = { "menuone", "noselect", "fuzzy" }
 vim.o.pumheight = 10
 vim.o.pummaxwidth = 60
 vim.o.completeitemalign = "kind,abbr,menu"

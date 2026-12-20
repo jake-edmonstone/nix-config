@@ -1,3 +1,5 @@
+local safely = require("mini.misc").safely
+
 vim.diagnostic.config({
   severity_sort = true,
   signs = {
@@ -11,35 +13,26 @@ vim.diagnostic.config({
   },
 })
 
-vim.api.nvim_create_autocmd({ "BufReadPre", "BufNewFile", "StdinReadPre" }, {
-  once = true,
-  callback = function()
-    vim.lsp.enable({
-      "tinymist",
-      "lua_ls",
-      "nil_ls",
-      "pyright",
-      "ruff",
-      "bashls",
-      "clangd",
-      "jsonls",
-      "html",
-      "cssls",
-      "ts_ls",
-    })
-  end,
+vim.lsp.enable({
+  "tinymist",
+  "lua_ls",
+  "nil_ls",
+  "pyright",
+  "ruff",
+  "bashls",
+  "clangd",
+  "jsonls",
+  "html",
+  "cssls",
+  "ts_ls",
 })
 
-vim.api.nvim_create_autocmd({ "BufReadPre", "BufNewFile" }, {
-  pattern = "*.lean",
-  once = true,
-  callback = function()
-    vim.cmd.packadd("lean.nvim")
-    require("lean").setup({ mappings = true })
-  end,
-})
+safely("event:BufReadPre,BufNewFile~*.lean", function()
+  vim.cmd.packadd("lean.nvim")
+  require("lean").setup({ mappings = true })
+end)
 
--- Disable LSP logging (deferred to avoid loading vim.lsp at startup)
+-- Disable logging once the first client attaches.
 vim.api.nvim_create_autocmd("LspAttach", {
   once = true,
   callback = function()

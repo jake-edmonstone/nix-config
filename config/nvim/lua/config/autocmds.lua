@@ -11,7 +11,9 @@ vim.api.nvim_create_autocmd("FileType", {
   group = augroup,
   pattern = { "text", "plaintex", "typst", "gitcommit", "markdown" },
   callback = function()
-    vim.opt_local.spell = true
+    if vim.wo.spell then return end
+    vim.wo.spell = true
+    vim.b.undo_ftplugin = (vim.b.undo_ftplugin and vim.b.undo_ftplugin .. " | " or "") .. "setlocal nospell"
   end,
 })
 

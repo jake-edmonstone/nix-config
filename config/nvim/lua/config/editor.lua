@@ -1,13 +1,13 @@
-local later = require("mini.misc").safely
+local safely = require("mini.misc").safely
 
-later("later", function()
+safely("later", function()
   require("mini.diff").setup({
     mappings = { textobject = "ih" },
     view = { style = "sign", signs = { add = "▎", change = "▎", delete = "" } },
   })
 end)
-later("later", function() require("mini.git").setup() end)
-later("later", function()
+safely("later", function() require("mini.git").setup() end)
+safely("later", function()
   local ai = require("mini.ai")
   ai.setup({
     mappings = { around_next = "", inside_next = "" },
@@ -25,7 +25,7 @@ later("later", function()
     },
   })
 end)
-later("later", function()
+safely("later", function()
   require("mini.surround").setup({
     mappings = {
       add = "gsa",
@@ -40,7 +40,7 @@ later("later", function()
 end)
 -- Typst can install and undo buffer pairs during :restart before deferred setup.
 require("mini.pairs").setup()
-later("later", function()
+safely("later", function()
   local groups = {}
   for group, words in pairs({
     MiniHipatternsTodo = { "TODO" },
@@ -66,27 +66,19 @@ later("later", function()
 end)
 
 -- Load optional plugins once; buffer-local mappings live in after/ftplugin.
-vim.api.nvim_create_autocmd("FileType", {
-  pattern = "typst",
-  once = true,
-  callback = function()
-    vim.cmd.packadd("typst-preview.nvim")
-    require("typst-preview").setup({
-      open_cmd = "open -b net.imput.helium %s",
-      dependencies_bin = { tinymist = "tinymist", websocat = "websocat" },
-    })
-  end,
-})
-vim.api.nvim_create_autocmd("FileType", {
-  pattern = "markdown",
-  once = true,
-  callback = function()
-    vim.cmd.packadd("render-markdown.nvim")
-    require("render-markdown").setup({
-      code = { sign = false, width = "block", right_pad = 1 },
-      heading = { sign = false, icons = {} },
-      checkbox = { enabled = false },
-    })
-    require("autolist").setup()
-  end,
-})
+safely("event:FileType~typst", function()
+  vim.cmd.packadd("typst-preview.nvim")
+  require("typst-preview").setup({
+    open_cmd = "open -b net.imput.helium %s",
+    dependencies_bin = { tinymist = "tinymist", websocat = "websocat" },
+  })
+end)
+safely("event:FileType~markdown", function()
+  vim.cmd.packadd("render-markdown.nvim")
+  require("render-markdown").setup({
+    code = { sign = false, width = "block", right_pad = 1 },
+    heading = { sign = false, icons = {} },
+    checkbox = { enabled = false },
+  })
+  require("autolist").setup()
+end)

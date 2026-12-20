@@ -50,4 +50,3 @@ sl.setup({
     end,
   },
 })
-return M

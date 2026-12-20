@@ -1,13 +1,8 @@
-vim.o.autoread = true
-vim.opt.spellfile = { vim.fn.stdpath("data") .. "/spell/en.utf-8.add" }
+vim.o.spellfile = { vim.fn.stdpath("data") .. "/spell/en.utf-8.add" }
 vim.o.winborder = "rounded"
 vim.o.pumborder = "none"
--- Hide whitespace indicators
-vim.o.list = false
 vim.o.number = true
 vim.o.numberwidth = 2
-vim.o.relativenumber = false
-vim.o.swapfile = false
 vim.o.clipboard = "unnamedplus"
 
 -- Over SSH, route the + register through OSC 52 directly. Nvim's auto-fallback
@@ -31,12 +26,10 @@ vim.o.shiftround = true
 vim.o.signcolumn = "yes"
 vim.o.cursorline = true
 vim.o.scrolloff = 4
-vim.o.wrap = true
 vim.o.linebreak = true
 vim.o.splitbelow = true
 vim.o.splitright = true
 vim.o.undofile = true
-vim.o.updatetime = 200
 vim.o.timeoutlen = 300
 vim.o.showmode = false
 vim.o.laststatus = 3
