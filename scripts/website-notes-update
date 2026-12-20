@@ -6,74 +6,68 @@ WEBSITE_DIR="$HOME/projects/jake-edmonstone.github.io"
 WEBSITE_NOTES_REL="documents/course-notes"
 DATE=$(date +%Y-%m-%d)
 
-COURSE_PATHS=(
-  #academic/undergrad/4A/pmath352
-)
+usage() {
+  echo "Usage: website-notes-update COURSE [COURSE ...] | --all"
+  echo "Publishes notes and pushes both repositories. --all updates existing website PDFs."
+}
 
-if (( ${#COURSE_PATHS[@]} == 0 )); then
-  echo "No courses selected; nothing to update."
-  exit 0
+if (( $# == 0 )); then usage >&2; exit 2; fi
+if [[ $1 == --help || $1 == -h ]]; then usage; exit 0; fi
+if [[ $1 == --all ]]; then
+  if (( $# != 1 )); then usage >&2; exit 2; fi
+  shift
+  for pdf in "$WEBSITE_DIR/$WEBSITE_NOTES_REL/"*-notes.pdf; do
+    [[ -f $pdf ]] || continue
+    name=${pdf##*/}
+    set -- "$@" "${name%-notes.pdf}"
+  done
+  if (( $# == 0 )); then echo "No published notes found." >&2; exit 1; fi
 fi
 
-tmpdir="$(mktemp -d)"
-source_tmps=()
-cleanup() {
-  rm -rf "$tmpdir"
-  if [[ ${#source_tmps[@]} -gt 0 ]]; then
-    rm -f "${source_tmps[@]}"
-  fi
-}
-trap cleanup EXIT
-
+shopt -s nullglob
 note_paths=()
 pdfs=()
-compiled_pdfs=()
-
-for course_path in "${COURSE_PATHS[@]}"; do
-  course="${course_path##*/}"
-  main="$WORK_DIR/$course_path/notes/main.typ"
-  note_paths+=("$course_path/notes")
-  pdfs+=("$WEBSITE_NOTES_REL/${course}-notes.pdf")
-  compiled_pdfs+=("$tmpdir/${course}-notes.pdf")
-
-  echo "Compiling $course..."
-
-  # Keep the temporary source beside main.typ so relative imports resolve.
-  tmp_base="$(mktemp "$(dirname "$main")/.main_website.XXXXXX")"
-  source_tmps+=("$tmp_base")
-  tmp="$tmp_base.typ"
-  mv "$tmp_base" "$tmp"
-  source_tmps+=("$tmp")
-  sed -e '/show: preamble/a\
-#set text(12pt)
-' "$main" >"$tmp"
-
-  typst compile --root "$WORK_DIR" "$tmp" "$tmpdir/${course}-notes.pdf"
-  rm -f "$tmp"
+seen=" "
+for course in "$@"; do
+  if [[ ! $course =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]*$ ]]; then
+    echo "Invalid course: $course" >&2
+    exit 2
+  fi
+  [[ $seen != *" $course "* ]] || continue
+  seen+="$course "
+  mains=("$WORK_DIR"/academic/undergrad/*/"$course"/notes/main.typ)
+  if (( ${#mains[@]} != 1 )); then
+    echo "Expected one notes/main.typ for $course, found ${#mains[@]}." >&2
+    exit 1
+  fi
+  relative=${mains[0]#"$WORK_DIR"/}
+  note_paths+=("${relative%/main.typ}")
+  pdfs+=("$WEBSITE_NOTES_REL/$course-notes.pdf")
 done
 
-# Do not update the website unless every course compiled successfully.
+tmpdir=$(mktemp -d)
+trap 'trash "$tmpdir"' EXIT
 for i in "${!pdfs[@]}"; do
-  cp "${compiled_pdfs[$i]}" "$WEBSITE_DIR/${pdfs[$i]}"
+  echo "Compiling ${note_paths[$i]}..."
+  typst compile --root "$WORK_DIR" --input target=website \
+    "$WORK_DIR/${note_paths[$i]}/main.typ" "$tmpdir/$i.pdf"
 done
 
-echo "Committing work repo..."
-git -C "$WORK_DIR" add -- "${note_paths[@]}"
-if git -C "$WORK_DIR" diff --cached --quiet -- "${note_paths[@]}"; then
-  echo "No note changes in work repo"
-else
-  git -C "$WORK_DIR" commit --only -m "update notes $DATE" -- "${note_paths[@]}"
-fi
+# Only replace website PDFs once all selected documents compile.
+for i in "${!pdfs[@]}"; do
+  cp "$tmpdir/$i.pdf" "$WEBSITE_DIR/${pdfs[$i]}"
+done
 
-echo "Committing website repo..."
-git -C "$WEBSITE_DIR" add -- "${pdfs[@]}"
-if git -C "$WEBSITE_DIR" diff --cached --quiet -- "${pdfs[@]}"; then
-  echo "No note PDF changes in website repo"
-else
-  git -C "$WEBSITE_DIR" commit --only -m "update notes $DATE" -- "${pdfs[@]}"
-fi
+commit_changes() {
+  local repo=$1 message=$2
+  shift 2
+  git -C "$repo" add -- "$@"
+  if ! git -C "$repo" diff --cached --quiet -- "$@"; then
+    git -C "$repo" commit --only -m "$message" -- "$@"
+  fi
+}
 
+commit_changes "$WORK_DIR" "update notes $DATE" "${note_paths[@]}"
+commit_changes "$WEBSITE_DIR" "update notes $DATE" "${pdfs[@]}"
 git -C "$WORK_DIR" push
 git -C "$WEBSITE_DIR" push
-
-echo "Done!"
