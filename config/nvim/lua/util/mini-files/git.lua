@@ -26,7 +26,7 @@ local function filename_highlight(status, directory_state)
     return "MiniFilesGitIgnored"
   end
   local staged, unstaged = staging(status)
-  if directory_state then
+  if directory_state and directory_state.staged ~= nil then
     staged, unstaged = directory_state.staged, directory_state.unstaged
   end
   if staged then
@@ -64,43 +64,28 @@ local function fetch_git_status(cwd, callback)
   )
 end
 
-local function add_status(git_status_map, untracked_dirs, directory_states, status, file_path)
-  local is_untracked_dir = status == "??" and file_path:sub(-1) == "/"
-  file_path = file_path:gsub("/$", "")
-  if is_untracked_dir then
-    untracked_dirs[file_path] = true
-  end
-
-  local parts = vim.split(file_path, "/", { plain = true })
-  git_status_map[file_path] = status
-
-  if status == "!!" then
-    return
-  end
-  local priority = status_priority[status] or 0
-  local staged, unstaged = staging(status)
-  for i = 1, #parts - 1 do
-    local current_key = table.concat(parts, "/", 1, i)
-    local state = directory_states[current_key] or { staged = false, unstaged = false }
-    state.staged = state.staged or staged
-    state.unstaged = state.unstaged or unstaged
-    directory_states[current_key] = state
-    local existing = git_status_map[current_key]
-    if not existing or (status_priority[existing] or 0) < priority then
-      git_status_map[current_key] = status
+local function parse_git_status(content)
+  local map = {}
+  for code, file in require("util.git_status").entries(content) do
+    local path = file:gsub("/$", "")
+    -- A file-to-directory change can produce both a direct record and descendants.
+    local entry = map[path] or {}
+    entry.code = code
+    if code == "??" and file:sub(-1) == "/" then entry.untracked = true end
+    map[path] = entry
+    if code ~= "!!" then
+      local staged, unstaged = staging(code)
+      for pos in path:gmatch("()/") do
+        local dir = path:sub(1, pos - 1)
+        local state = map[dir] or { code = code }
+        state.staged = state.staged or staged
+        state.unstaged = state.unstaged or unstaged
+        if (status_priority[code] or 0) > (status_priority[state.code] or 0) then state.code = code end
+        map[dir] = state
+      end
     end
   end
-end
-
-local function parse_git_status(content)
-  local git_status_map = {}
-  local untracked_dirs = {}
-  local directory_states = {}
-  for status, file_path in require("util.git_status").entries(content) do
-    add_status(git_status_map, untracked_dirs, directory_states, status, file_path)
-  end
-
-  return { status_map = git_status_map, untracked_dirs = untracked_dirs, directory_states = directory_states }
+  return map
 end
 
 -- The first entry may itself be a nested checkout.
@@ -121,35 +106,27 @@ local function update_mini_with_git(buf_id, cwd, git_status)
     end
 
     api.nvim_buf_clear_namespace(buf_id, ns, 0, -1)
-    if not next(git_status.status_map) then
+    if not next(git_status) then
       return
     end
 
     local escaped_cwd = vim.pesc(vim.fs.normalize(cwd))
     local lines = api.nvim_buf_get_lines(buf_id, 0, -1, false)
-    local status_map_by_path = git_status.status_map
-    local untracked_dirs = git_status.untracked_dirs or {}
-    local directory_states = git_status.directory_states or {}
-
     local rows, has_status = {}, false
     for entry, i in entries(buf_id) do
       local line = lines[i]
       local relative_path = entry.path:gsub("^" .. escaped_cwd .. "/", "")
-      local status = status_map_by_path[relative_path]
+      local state = git_status[relative_path]
+      local status = state and state.code
       if not status then
-        local parent = relative_path
-        while true do
-          parent = parent:match("^(.+)/[^/]+$")
-          if not parent then
-            break
-          end
-          if untracked_dirs[parent] then
+        for pos in relative_path:gmatch("()/") do
+          local parent = git_status[relative_path:sub(1, pos - 1)]
+          if parent and parent.untracked then
             status = "??"
             break
           end
         end
       end
-
       local _, prefix_start = line:find("^/%d+/")
       local _, name_start = line:find("^/%d+/.-/")
       if prefix_start and name_start then
@@ -160,7 +137,7 @@ local function update_mini_with_git(buf_id, cwd, git_status)
           name_start = name_start,
           end_col = #line,
           status = status,
-          directory_state = directory_states[relative_path],
+          directory_state = state,
         }
       end
     end
@@ -259,28 +236,13 @@ function M.setup()
 
   api.nvim_create_autocmd("User", {
     group = group,
-    pattern = "MiniFilesExplorerClose",
+    pattern = { "MiniFilesExplorerClose", "MiniFilesAction*" },
     callback = clear_cache,
   })
-
   api.nvim_create_autocmd("User", {
     group = group,
     pattern = "MiniFilesBufferUpdate",
-    callback = function(args)
-      update_git_status(args.data.buf_id)
-    end,
-  })
-
-  api.nvim_create_autocmd("User", {
-    group = group,
-    pattern = {
-      "MiniFilesActionCreate",
-      "MiniFilesActionDelete",
-      "MiniFilesActionRename",
-      "MiniFilesActionCopy",
-      "MiniFilesActionMove",
-    },
-    callback = clear_cache,
+    callback = function(args) update_git_status(args.data.buf_id) end,
   })
 end
 

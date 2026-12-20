@@ -1,107 +1,71 @@
--- Symlink indicators for mini.files (async, batched)
---
--- Previously we fired one uv.fs_lstat per directory entry, which on network-
--- backed homes produces a burst of syscalls on every buffer update. readdir(2)
--- already returns d_type on most modern
--- filesystems, so uv.fs_scandir gives us the full set of links in one syscall.
--- We still fall back to fs_lstat for filesystems that report d_type = nil
--- (older NFS setups, some tmpfs configs).
-
-local api = vim.api
+local api, uv = vim.api, vim.uv
 local entries = require("util.mini-files.entries")
 local ns = api.nvim_create_namespace("mini_files_symlinks")
-local uv = vim.uv
--- Only pending callbacks need to retain their scan token.
 local latest = setmetatable({}, { __mode = "v" })
 
-local function mark_symlinks(buf_id)
-  if not api.nvim_buf_is_loaded(buf_id) then return end
-  local token = {}
-  latest[buf_id] = token
-  api.nvim_buf_clear_namespace(buf_id, ns, 0, -1)
-  local first = entries(buf_id)()
-  if not first then return end
-  local parent = vim.fn.fnamemodify(first.path, ":h")
-
-  uv.fs_scandir(parent, function(scan_err, req)
-    if scan_err or not req or latest[buf_id] ~= token then return end
-
-    local links = {}
-    local unknown = {}
-    while true do
-      local name, t = uv.fs_scandir_next(req)
-      if not name then break end
-      if t == "link" then
-        links[name] = true
-      elseif t == nil then
-        unknown[#unknown + 1] = name
+local function draw(buf, parent, links)
+  local first = entries(buf)()
+  if not first or vim.fs.dirname(first.path) ~= parent then return end
+  for entry, row in entries(buf) do
+    if links[entry.name] then
+      local line = api.nvim_buf_get_lines(buf, row - 1, row, false)[1]
+      local prefix = line:match("^/%d+/.-/()")
+      local start = prefix and line:find(entry.name, prefix, true)
+      api.nvim_buf_set_extmark(buf, ns, row - 1, 0, {
+        sign_text = "↩", sign_hl_group = "MiniDiffSignDelete", priority = 1,
+      })
+      if start then
+        api.nvim_buf_set_extmark(buf, ns, row - 1, start - 1, {
+          end_col = start - 1 + #entry.name, hl_group = "MiniDiffSignDelete",
+        })
       end
     end
+  end
+end
 
-    -- Filesystems that don't return d_type in readdir: one fs_lstat per
-    -- unknown entry. Rare on modern disks; common on some network mounts.
-    local pending = #unknown
-    local function after_unknown_resolved()
-      if next(links) == nil then return end
+local function mark(args)
+  local buf = args.data.buf_id
+  if not api.nvim_buf_is_loaded(buf) then return end
+  local links = {}
+  -- The result table doubles as the request identity for stale callbacks.
+  latest[buf] = links
+  api.nvim_buf_clear_namespace(buf, ns, 0, -1)
+  local first = entries(buf)()
+  if not first then return end
+  local parent = vim.fs.dirname(first.path)
+  uv.fs_scandir(parent, function(err, req)
+    if err or latest[buf] ~= links then return end
+    local pending = 0
+    local function finish()
+      if pending ~= 0 or not next(links) then return end
       vim.schedule(function()
-        if latest[buf_id] ~= token or not api.nvim_buf_is_loaded(buf_id) then return end
-        local current = entries(buf_id)()
-        if not current or vim.fs.normalize(vim.fn.fnamemodify(current.path, ":h")) ~= vim.fs.normalize(parent) then
-          return
-        end
-
-        for entry, i in entries(buf_id) do
-          if links[entry.name] then
-            local line_idx = i - 1
-            api.nvim_buf_set_extmark(buf_id, ns, line_idx, 0, {
-              sign_text = "↩",
-              sign_hl_group = "MiniDiffSignDelete",
-              priority = 1,
-            })
-            local line = api.nvim_buf_get_lines(buf_id, line_idx, line_idx + 1, false)[1]
-            if line then
-              local _, prefix_end = line:find("^/%d+/.-/")
-              if prefix_end then
-                local name_start = line:find(entry.name, prefix_end + 1, true)
-                if name_start then
-                  api.nvim_buf_set_extmark(buf_id, ns, line_idx, name_start - 1, {
-                    end_col = name_start + #entry.name - 1,
-                    hl_group = "MiniDiffSignDelete",
-                  })
-                end
-              end
-            end
-          end
-        end
+        if latest[buf] == links and api.nvim_buf_is_loaded(buf) then draw(buf, parent, links) end
       end)
     end
-
-    if pending == 0 then
-      after_unknown_resolved()
-    else
-      for _, name in ipairs(unknown) do
-        uv.fs_lstat(parent .. "/" .. name, function(_, stat)
+    while true do
+      local name, kind = uv.fs_scandir_next(req)
+      if not name then break end
+      if kind == "link" then links[name] = true end
+      if not kind or kind == "unknown" then
+        pending = pending + 1
+        local request = uv.fs_lstat(parent .. "/" .. name, function(_, stat)
           if stat and stat.type == "link" then links[name] = true end
           pending = pending - 1
-          if pending == 0 then after_unknown_resolved() end
+          finish()
         end)
+        if not request then pending = pending - 1 end
       end
     end
+    finish()
   end)
 end
 
-local M = {}
-
-function M.setup()
-  local group = api.nvim_create_augroup("MiniFiles_symlinks", { clear = true })
-
+local function setup()
   api.nvim_create_autocmd("User", {
-    group = group,
+    group = api.nvim_create_augroup("MiniFiles_symlinks", { clear = true }),
     pattern = "MiniFilesBufferUpdate",
-    callback = function(args)
-      mark_symlinks(args.data.buf_id)
-    end,
+    callback = mark,
   })
 end
 
-return M
+return { setup = setup }

@@ -81,8 +81,12 @@ local ok, err = xpcall(function()
       return entry.name ~= ".git"
     end,
   } })
-  require("util.mini-files.git").setup()
-  require("util.mini-files.symlinks").setup()
+  -- The Nix wrapper can put the installed generation ahead of the checkout.
+  local util = root .. "/config/nvim/lua/util/"
+  package.loaded["util.git_status"] = dofile(util .. "git_status.lua")
+  package.loaded["util.mini-files.entries"] = dofile(util .. "mini-files/entries.lua")
+  dofile(util .. "mini-files/git.lua").setup()
+  dofile(util .. "mini-files/symlinks.lua").setup()
 
   vim.fn.mkdir(fixture, "p")
   git("init", "--quiet")
@@ -170,15 +174,32 @@ local ok, err = xpcall(function()
     return #api.nvim_buf_get_extmarks(buffer, linkNs, { linkRow, 0 }, { linkRow, -1 }, {}) > 0
   end)
   local linkMarks = api.nvim_buf_get_extmarks(buffer, linkNs, { linkRow, 0 }, { linkRow, -1 }, { details = true })
+  equal(#linkMarks, 2)
+  local ordinary = row(buffer, "clean.txt") - 1
+  equal(api.nvim_buf_get_extmarks(buffer, linkNs, { ordinary, 0 }, { ordinary, -1 }, {}), {})
   local arrow = false
   for _, mark in ipairs(linkMarks) do
     if mark[4].sign_text then
       arrow = vim.trim(mark[4].sign_text) == "↩"
     else
+      equal(before[linkRow + 1]:sub(mark[3] + 1, mark[4].end_col), "link.txt")
+      equal(mark[4].hl_group, "MiniDiffSignDelete")
       assert(decorations(buffer, "link.txt").name.priority > mark[4].priority)
     end
   end
   assert(arrow)
+  -- Some filesystems omit the entry type. Exercise the asynchronous lstat fallback.
+  local scanNext = vim.uv.fs_scandir_next
+  vim.uv.fs_scandir_next = function(req)
+    local name, kind = scanNext(req)
+    if name == "link.txt" then return name, "unknown" end
+    return name, kind
+  end
+  event("MiniFilesBufferUpdate", buffer)
+  waitFor(function()
+    return #api.nvim_buf_get_extmarks(buffer, linkNs, { linkRow, 0 }, { linkRow, -1 }, {}) == 2
+  end)
+  vim.uv.fs_scandir_next = scanNext
   api.nvim_buf_set_lines(buffer, 2, 3, false, {})
   api.nvim_buf_set_lines(buffer, 0, 1, false, {})
   local referenceNs = api.nvim_create_namespace("mini_files_git_color_reference")
@@ -286,6 +307,14 @@ local ok, err = xpcall(function()
   end
   refresh(buffer, output .. "M  folder/a\0!! folder/ignored\0")
   equal(decorations(buffer, "folder").name.hl_group, "MiniFilesGitStaged")
+  refresh(buffer, output .. "M  folder/a\0 D folder\0")
+  equal(decorations(buffer, "folder").name.hl_group, "MiniFilesGitStaged")
+  for _, descendants in ipairs({ "A  folder/a\0 M folder/sub/b\0", " M folder/sub/b\0A  folder/a\0" }) do
+    refresh(buffer, output .. descendants)
+    local folder = decorations(buffer, "folder")
+    equal(folder.name.hl_group, "MiniFilesGitMixed")
+    equal(folder.status.virt_text[1][1] .. folder.status.virt_text[2][1], " M")
+  end
 
   vim.g.theme = { foreground = "#111111", green = "#008800", red = "#aa0000", yellow = "#aa8800", comment = "#666666" }
   api.nvim_exec_autocmds("ColorScheme", {})
