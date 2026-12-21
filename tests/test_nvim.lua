@@ -21,7 +21,66 @@ local function check_lsp_pickers()
 	assert(vim.fn.maparg("gd", "n") == "")
 end
 
+local function check_picker_colors()
+	local render = require("util.pick")
+	local buf = api.nvim_create_buf(false, true)
+	local ns = api.nvim_create_namespace("picker_syntax")
+	local function has(row, group)
+		for _, mark in ipairs(api.nvim_buf_get_extmarks(buf, -1, 0, -1, { details = true })) do
+			if mark[2] == row and mark[4].hl_group == group then return true end
+		end
+		return false
+	end
+
+	vim.bo.filetype = "lua"
+	local function entry(path, text)
+		return table.concat({ path, "1", "1", text }, "\0")
+	end
+	local grep = render.grep()
+	grep(buf, { entry("a│1│2│file.lua", "local x = 2"), entry("b.cpp", "int x = 2;") }, {})
+	assert(has(0, "@keyword.lua") and has(1, "Number"))
+	assert(not has(1, "@type.builtin.cpp"), "grep initialized a cold parser")
+	grep(buf, {}, {})
+	assert(#api.nvim_buf_get_extmarks(buf, ns, 0, -1, {}) == 0)
+
+	local item = {
+		path = "a.lua",
+		text = "a.lua │ -1 +1 │ ",
+		header = {},
+		hunk = { "@@ -1 +1 @@", "-local x = 1", "+local x = 2" },
+	}
+	render.hunks(buf, { item }, {})
+	assert(has(0, "MiniDiffSignDelete") and has(0, "MiniDiffSignAdd"))
+	render.preview(buf, item)
+	assert(has(1, "@keyword.lua") and has(2, "@keyword.lua"))
+	item.hunk = { "@@ -1,2 +1,2 @@", " local x = 1", "-return x", "+return x + 1" }
+	render.preview(buf, item)
+	local keywords = 0
+	for _, mark in ipairs(api.nvim_buf_get_extmarks(buf, ns, 0, -1, { details = true })) do
+		if mark[2] == 1 and mark[4].hl_group == "@keyword.lua" then keywords = keywords + 1 end
+	end
+	assert(keywords == 1, "context should be highlighted once")
+
+	item.path, item.hunk = "b.cpp", { "@@ -0,0 +1 @@", "+int x = 2;" }
+	render.preview(buf, item)
+	grep(buf, { entry("b.cpp", "int x = 2;") }, {})
+	assert(has(0, "@type.builtin.cpp"), "preview did not warm grep")
+	local parse = vim.treesitter.get_string_parser
+	vim.treesitter.get_string_parser = function() error("parser unavailable") end
+	grep(buf, { entry("b.cpp", "int x = 2;") }, {})
+	assert(has(0, "Number") and not has(0, "@type.builtin.cpp"))
+	render.preview(buf, item)
+	vim.treesitter.get_string_parser = parse
+	assert(api.nvim_buf_get_lines(buf, 1, 2, false)[1] == "+int x = 2;")
+	for i = 2, 81 do item.hunk[i] = "+" .. ("x+1;"):rep(30) end
+	render.preview(buf, item)
+	assert(#api.nvim_buf_get_extmarks(buf, ns, 0, -1, {}) == 0, "dense hunk retained partial syntax")
+	api.nvim_buf_delete(buf, { force = true })
+	vim.bo.filetype = ""
+end
+
 local function check()
+	check_picker_colors()
 	assert(vim.fn.fnamemodify(vim.fn.stdpath("config"), ":t") == "nvim" and not package.loaded.lazy)
 	vim.bo.filetype = "xml"
 	assert(vim.bo.shiftwidth == 4 and vim.bo.tabstop == 4 and vim.bo.softtabstop == 4)

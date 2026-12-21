@@ -22,6 +22,8 @@ local overrides = {
   StatusLineTermNC = { bg = "NONE" },
   MiniFilesNormal = { bg = "NONE" },
   MiniFilesBorder = { bg = "NONE" },
+  ["@diff.plus.diff"] = { link = "DiffAdd" },
+  ["@diff.minus.diff"] = { link = "DiffDelete" },
   TreesitterContextBottom = { underline = true, sp = palette.comment },
 }
 

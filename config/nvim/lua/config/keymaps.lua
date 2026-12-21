@@ -47,12 +47,16 @@ local function map_search(key, open, desc)
 end
 
 map_search("<leader><space>", pick.builtin.files, "Find files")
-map_search("<leader>sg", pick.builtin.grep_live, "Grep")
+local function grep_options(cwd)
+  return { source = { cwd = cwd, show = require("util.pick").grep() } }
+end
+
+map_search("<leader>sg", function() pick.builtin.grep_live(nil, grep_options()) end, "Grep")
 map_search("<leader>sF", function()
-  pick.builtin.grep_live(nil, { source = { cwd = vim.fs.dirname(vim.api.nvim_buf_get_name(0)) } })
+  pick.builtin.grep_live(nil, grep_options(vim.fs.dirname(vim.api.nvim_buf_get_name(0))))
 end, "Search current file directory")
 map("<leader>sw", function()
-  pick.builtin.grep({ pattern = vim.fn.expand("<cword>"), method = "plain" })
+  pick.builtin.grep({ pattern = vim.fn.expand("<cword>"), method = "plain" }, grep_options())
 end, "Grep word")
 map("<leader>fb", pick.builtin.buffers, "Buffers")
 map("<leader>fr", extra.visit_paths, "Visited files (cwd)")
@@ -68,7 +72,10 @@ map("<leader>sC", extra.commands, "Commands")
 map("<leader>sM", extra.manpages, "Man pages")
 
 map("<leader>gs", function() require("util.git_status").pick() end, "Git status")
-map("<leader>gd", extra.git_hunks, "Unstaged Git hunks")
+map("<leader>gd", function()
+  local render = require("util.pick")
+  extra.git_hunks(nil, { source = { show = render.hunks, preview = render.preview } })
+end, "Unstaged Git hunks")
 map("<leader>gc", extra.git_commits, "Git commits")
 map("<leader>gf", function()
   extra.git_commits({ path = vim.api.nvim_buf_get_name(0) })
