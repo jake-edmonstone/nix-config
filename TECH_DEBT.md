@@ -150,7 +150,7 @@ replace or remove the Rex rule as required by the native implementation.
 ## Rex Timewarrior status integration
 
 **Status:** Blocked by missing custom status-widget support in Rex as of
-2026-12-17.
+2026-12-20.
 
 The former tmux status line displayed the active Timewarrior tag and current
 interval duration, refreshed every five seconds. The native Rex
@@ -162,6 +162,11 @@ protocol is not a general-purpose replacement for a configurable status bar.
 - Related: [Widgets?](https://discord.com/channels/1546797889009881158/1565714558062952459),
   a request for persistent custom widgets across tabs and panes. Rex deferred
   it on 2026-10-30 and mentioned future plans without giving a timeline.
+- Rex Server `1.1.0-preview.1` (2026-12-18) introduced
+  [block plugins](https://www.superlogical.com/rex/docs/reference/api#serverplugin_restart)
+  declared with `rex.plugin` in `init.lua`. They currently render a terminal UI
+  in a pane, not in the toolbar. The changelog mentions more UI types coming
+  later but does not promise status widgets.
 - Considered [rex-statusline](https://github.com/kenbanks-peng/rex-statusline).
   It runs a background service and Oh My Posh to render a
   [floating overlay per tab](https://github.com/kenbanks-peng/rex-statusline/blob/main/docs/rex-integration.md).
@@ -169,7 +174,8 @@ protocol is not a general-purpose replacement for a configurable status bar.
 - No workaround is installed: avoid nesting tmux solely for its status line
   or dedicating a Rex pane to a timer. The tmux module and its status helper
   have been removed as part of the migration to Rex; Timewarrior remains installed.
-- Revisit when Rex supports custom status widgets. Add a native display of
+- Watch for plugin UI types that can display persistent text across tabs
+  without a dedicated pane. Add a native display of
   the active tag and elapsed time, with no idle polling when practical, then
   remove this entry after verifying start/stop updates and refresh cost.
 
