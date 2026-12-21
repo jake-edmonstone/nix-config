@@ -25,9 +25,13 @@ local function check_picker_colors()
 	local render = require("util.pick")
 	local buf = api.nvim_create_buf(false, true)
 	local ns = api.nvim_create_namespace("picker_syntax")
-	local function has(row, group)
+	local function has(row, group, expected)
 		for _, mark in ipairs(api.nvim_buf_get_extmarks(buf, -1, 0, -1, { details = true })) do
-			if mark[2] == row and mark[4].hl_group == group then return true end
+			if mark[2] == row and mark[4].hl_group == group then
+				if not expected then return true end
+				local line = api.nvim_buf_get_lines(buf, row, row + 1, false)[1]
+				return line:sub(mark[3] + 1, mark[4].end_col) == expected
+			end
 		end
 		return false
 	end
@@ -36,12 +40,50 @@ local function check_picker_colors()
 	local function entry(path, text)
 		return table.concat({ path, "1", "1", text }, "\0")
 	end
-	local grep = render.grep()
+	local grep = render.locations()
 	grep(buf, { entry("a│1│2│file.lua", "local x = 2"), entry("b.cpp", "int x = 2;") }, {})
 	assert(has(0, "@keyword.lua") and has(1, "Number"))
 	assert(not has(1, "@type.builtin.cpp"), "grep initialized a cold parser")
 	grep(buf, {}, {})
 	assert(#api.nvim_buf_get_extmarks(buf, ns, 0, -1, {}) == 0)
+	local source = api.nvim_get_current_buf()
+	local lines = render.locations(source)
+	lines(buf, { { bufnr = source, lnum = 3, text = "  3\0\tlocal π = 2" } }, { "π" })
+	assert(has(0, "Number", "3") and has(0, "@keyword.lua", "local") and has(0, "MiniPickMatchRanges", "π"))
+	local path = "a│1│2│ missing.lua"
+	local prefix = path .. "│12│4│ "
+	grep(buf, { {
+		path = path, lnum = 12, col = 4, text_start_col = #prefix, text = prefix .. "\tlocal π = 2",
+	} }, { "π" })
+	assert(has(0, "Number", "12") and has(0, "@keyword.lua", "local") and has(0, "MiniPickMatchRanges", "π"))
+	assert(vim.fn.bufnr(path) == -1)
+
+	local parse = vim.treesitter.get_string_parser
+	local calls = 0
+	vim.treesitter.get_string_parser = function(...)
+		calls = calls + 1
+		return parse(...)
+	end
+	local first = entry("a.lua", "local x = 1")
+	local moved = entry("longer-name.lua", "local x = 1")
+	grep(buf, { first }, {})
+	grep(buf, { entry("a.lua", "local x = 2"), moved }, { "x" })
+	vim.treesitter.get_string_parser = parse
+	assert(calls == 2 and has(1, "@keyword.lua", "local"), "reuse captures at the new offset")
+	grep(buf, {}, {})
+	vim.treesitter.get_string_parser = function() error("cache should be empty") end
+	grep(buf, { first }, {})
+	vim.treesitter.get_string_parser = parse
+	assert(not has(0, "@keyword.lua"), "captures survived an empty screen")
+
+	local dense = {}
+	for i = 1, 40 do dense[i] = entry("a.lua", ("x=1;"):rep(20)) end
+	grep(buf, dense, {})
+	local marks = api.nvim_buf_get_extmarks(buf, ns, 0, -1, {})
+	assert(#marks > 0 and #marks <= 2048 and marks[#marks][2] < 39)
+	local per_row = #api.nvim_buf_get_extmarks(buf, ns, { 0, 0 }, { 0, -1 }, {})
+	assert(#marks == (marks[#marks][2] + 1) * per_row, "budget left a partially highlighted row")
+	assert(has(39, "Number", "1"))
 
 	local item = {
 		path = "a.lua",
@@ -79,7 +121,11 @@ local function check_picker_colors()
 	render.preview(buf, item)
 	grep(buf, { entry("b.cpp", "int x = 2;") }, {})
 	assert(has(0, "@type.builtin.cpp"), "preview did not warm grep")
-	local parse = vim.treesitter.get_string_parser
+	local called = false
+	vim.treesitter.get_string_parser = function() called = true end
+	grep(buf, { entry("a.lua", ""), entry("a.lua", " \t ") }, {})
+	vim.treesitter.get_string_parser = parse
+	assert(not called, "blank lines should not be parsed")
 	vim.treesitter.get_string_parser = function() error("parser unavailable") end
 	grep(buf, { entry("b.cpp", "int x = 2;") }, {})
 	assert(has(0, "Number") and not has(0, "@type.builtin.cpp"))

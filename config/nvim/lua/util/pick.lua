@@ -15,7 +15,7 @@ local function mark(buf, row, from, to, group)
   api.nvim_buf_set_extmark(buf, labels, row, from, { end_col = to, hl_group = group, priority = 120 })
 end
 
-local function syntax(buf, lang, lines, rows, offset, remaining)
+local function syntax(buf, lang, lines, rows, offset, remaining, spans)
   if #lines == 0 then return remaining end
   local query = ts.query.get(lang, "highlights")
   if not query then return remaining end
@@ -40,10 +40,12 @@ local function syntax(buf, lang, lines, rows, offset, remaining)
         if rows[i + 1] and right > left then
           if remaining == 0 then return nil end
           remaining = remaining - 1
-          api.nvim_buf_set_extmark(buf, ns, rows[i + 1], offset + left, {
+          local opts = {
             end_col = offset + right, hl_group = "@" .. capture .. "." .. lang,
             priority = math.max(101, math.min(199, priority + 20)),
-          })
+          }
+          api.nvim_buf_set_extmark(buf, ns, rows[i + 1], offset + left, opts)
+          if spans then spans[#spans + 1] = { left, right, opts } end
         end
       end
     end
@@ -51,48 +53,84 @@ local function syntax(buf, lang, lines, rows, offset, remaining)
   return remaining
 end
 
-local function show(buf, items, query)
-  MiniPick.default_show(buf, items, query, { show_icons = true })
+local function show(buf, items, query, icons)
+  MiniPick.default_show(buf, items, query, { show_icons = icons })
   api.nvim_buf_clear_namespace(buf, labels, 0, -1)
   api.nvim_buf_clear_namespace(buf, ns, 0, -1)
   return api.nvim_buf_get_lines(buf, 0, -1, false)
 end
 
-local function snippets(buf, langs)
+local function snippets(buf, langs, previous, visible)
   local remaining, bytes = max_marks, 0
-  return function(path, line, row, code)
-    if not remaining or #line - code >= 300 then return end
-    if langs[path] == nil then langs[path] = language(path) or false end
-    local lang = langs[path]
+  return function(key, line, row, code)
+    if remaining == 0 or #line - code >= 300 then return end
+    if not line:find("%S", code) then return end
+    if langs[key] == nil then langs[key] = language(key) or false end
+    local lang = langs[key]
     -- Compiling a cold C++ highlight query stalls typing for over 100 ms.
     if not highlighted[lang] then return end
     bytes = bytes + #line - code + 1
     if bytes > max_bytes then return end
-    local ok, left = pcall(syntax, buf, lang, { line:sub(code) }, { row }, code - 1, remaining)
-    remaining = ok and left
-    if not remaining then api.nvim_buf_clear_namespace(buf, ns, 0, -1) end
+    local text, offset = line:sub(code), code - 1
+    local id = visible and (lang .. "\0" .. text)
+    local spans = id and (visible[id] or previous[id])
+    if spans then
+      if #spans > remaining then
+        remaining = 0
+        return
+      end
+      -- The same snippet can move to another row or follow a different prefix.
+      for _, span in ipairs(spans) do
+        local left, right, opts = unpack(span)
+        opts.end_col = offset + right
+        api.nvim_buf_set_extmark(buf, ns, row, offset + left, opts)
+      end
+      remaining = remaining - #spans
+      visible[id] = spans
+      return
+    end
+    spans = id and {}
+    local ok, left = pcall(syntax, buf, lang, { text }, { row }, offset, remaining, spans)
+    if ok and left and spans then visible[id] = spans end
+    -- Drop only the incomplete row, not the completed rows above it.
+    if not ok or not left then api.nvim_buf_clear_namespace(buf, ns, row, row + 1) end
+    remaining = ok and left or 0
   end
 end
 
-local function grep(langs, buf, items, query)
-  local lines = show(buf, items, query)
-  local highlight = snippets(buf, langs)
-  for i, item in ipairs(items) do
-    local line = lines[i]
-    local path = item:match("^(.-)%z")
-    local number, col, code = line:match("│()%d+()│%d+│()", #(path or "") + 1)
-    if path and number then
-      mark(buf, i - 1, 0, number - 1, "Comment")
-      mark(buf, i - 1, number - 1, col - 1, "Number")
-      mark(buf, i - 1, col - 1, code - 1, "Comment")
-      highlight(path, line, i - 1, code)
+-- Read byte offsets after MiniPick expands tabs and prepends icons.
+local function location(item, line, source_buf)
+  if source_buf then return source_buf, line:match("^ *()%d+()│()") end
+  if type(item) == "table" then
+    -- MiniExtra's byte offset excludes the icon and includes the displayed path.
+    if not (item.text_start_col and item.lnum and item.col) then return end
+    local prefix = ("│%d│%d│ "):format(item.lnum, item.col)
+    local start = item.text_start_col - #prefix + 1
+    return item.path, line:match("│()%d+()│%d+│ ()", start)
+  end
+  local path = item:match("^(.-)%z")
+  return path, line:match("│()%d+()│%d+│()", #(path or "") + 1)
+end
+
+function M.locations(source_buf)
+  local langs, cache = {}, {}
+  if source_buf then langs[source_buf] = ts.language.get_lang(vim.bo[source_buf].filetype) or false end
+  return function(buf, items, query)
+    local lines = show(buf, items, query, not source_buf)
+    -- Retain only the captures from the last visible screen.
+    local previous = cache
+    cache = {}
+    local highlight = snippets(buf, langs, previous, cache)
+    for i, item in ipairs(items) do
+      local key, number, col, code = location(item, lines[i], source_buf)
+      if key and code then
+        mark(buf, i - 1, 0, number - 1, "Comment")
+        mark(buf, i - 1, number - 1, col - 1, "Number")
+        mark(buf, i - 1, col - 1, code - 1, "Comment")
+        highlight(key, lines[i], i - 1, code)
+      end
     end
   end
-end
-
-function M.grep()
-  local langs = {}
-  return function(...) grep(langs, ...) end
 end
 
 local hunk_range = "()│ +()%-%d+,?%d* +()%+%d+,?%d*() +│()"
@@ -123,7 +161,7 @@ function M.hunks(buf, items, query)
   local entries = vim.tbl_map(function(item)
     return { path = item.path, text = hunk_label(item) }
   end, items)
-  for i, line in ipairs(show(buf, entries, query)) do
+  for i, line in ipairs(show(buf, entries, query, true)) do
     local start, minus, plus, stop, finish = line:match(hunk_range)
     if minus then
       mark(buf, i - 1, start - 1, minus - 1, "Comment")

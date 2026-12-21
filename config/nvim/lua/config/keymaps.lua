@@ -47,23 +47,25 @@ local function map_search(key, open, desc)
 end
 
 map_search("<leader><space>", pick.builtin.files, "Find files")
-local function grep_options(cwd)
-  return { source = { cwd = cwd, show = require("util.pick").grep() } }
+local function location_options(cwd, source_buf)
+  return { source = { cwd = cwd, show = require("util.pick").locations(source_buf) } }
 end
 
-map_search("<leader>sg", function() pick.builtin.grep_live(nil, grep_options()) end, "Grep")
+map_search("<leader>sg", function() pick.builtin.grep_live(nil, location_options()) end, "Grep")
 map_search("<leader>sF", function()
-  pick.builtin.grep_live(nil, grep_options(vim.fs.dirname(vim.api.nvim_buf_get_name(0))))
+  pick.builtin.grep_live(nil, location_options(vim.fs.dirname(vim.api.nvim_buf_get_name(0))))
 end, "Search current file directory")
 map("<leader>sw", function()
-  pick.builtin.grep({ pattern = vim.fn.expand("<cword>"), method = "plain" }, grep_options())
+  pick.builtin.grep({ pattern = vim.fn.expand("<cword>"), method = "plain" }, location_options())
 end, "Grep word")
 map("<leader>fb", pick.builtin.buffers, "Buffers")
 map("<leader>fr", extra.visit_paths, "Visited files (cwd)")
 map("<leader>fR", function() extra.visit_paths({ cwd = "" }) end, "Visited files (all)")
 map("<leader>sh", pick.builtin.help, "Help")
 map("<leader>sk", extra.keymaps, "Keymaps")
-map("<leader>sb", function() extra.buf_lines({ scope = "current" }) end, "Buffer lines")
+map("<leader>sb", function()
+  extra.buf_lines({ scope = "current" }, location_options(nil, vim.api.nvim_get_current_buf()))
+end, "Buffer lines")
 map("<leader>sr", pick.builtin.resume, "Resume picker")
 map("<leader>sd", function() extra.diagnostic({ scope = "current" }) end, "Buffer diagnostics")
 map("<leader>sD", extra.diagnostic, "All diagnostics")
@@ -133,7 +135,10 @@ vim.api.nvim_create_autocmd({ "LspAttach", "LspDetach" }, {
         local current = vim.fn.maparg(key, "n", false, true)
         local desc = "LSP " .. scope:gsub("_", " ")
         if supported and current.buffer ~= 1 then
-          vim.keymap.set("n", key, function() extra.lsp({ scope = scope }) end, { buffer = ev.buf, desc = desc })
+          vim.keymap.set("n", key, function()
+            local opts = not scope:find("symbol") and location_options() or nil
+            extra.lsp({ scope = scope }, opts)
+          end, { buffer = ev.buf, desc = desc })
         elseif not supported and current.buffer == 1 and current.desc == desc then
           vim.keymap.del("n", key, { buffer = ev.buf })
         end
