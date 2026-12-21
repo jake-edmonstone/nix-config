@@ -62,6 +62,10 @@
       # Bootstrap with the CLI from the same locked nix-darwin input.
       packages.aarch64-darwin.darwin-rebuild = nix-darwin.packages.aarch64-darwin.darwin-rebuild;
       packages.aarch64-darwin.nvim = (editorsFor nixpkgs.legacyPackages.aarch64-darwin).neovim;
+      checks.aarch64-darwin = import ./tests {
+        pkgs = nixpkgs.legacyPackages.aarch64-darwin;
+        nvim = (editorsFor nixpkgs.legacyPackages.aarch64-darwin).neovim;
+      };
 
       darwinConfigurations."Jakes-MacBook" = nix-darwin.lib.darwinSystem {
         modules = [

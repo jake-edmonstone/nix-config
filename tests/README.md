@@ -1,6 +1,8 @@
 # Configuration Checks
 
-Run from the repository root with the Nix-wrapped Neovim.
+On Apple Silicon Macs, run `nix flake check` to test the Nix-built editor and
+configuration in isolated build directories. To run individual checks from
+the repository root with the installed Nix-wrapped Neovim:
 
 ```sh
 PYTHONDONTWRITEBYTECODE=1 python -m unittest discover -s tests -p 'test_*.py' -v
@@ -9,7 +11,7 @@ XDG_DATA_HOME="$(mktemp -d)" XDG_CACHE_HOME="$(mktemp -d)" XDG_STATE_HOME="$(mkt
 XDG_DATA_HOME="$(mktemp -d)" XDG_CACHE_HOME="$(mktemp -d)" XDG_STATE_HOME="$(mktemp -d)" NVIM_LOG_FILE=/tmp/nvim-restart.log nvim --headless -i NONE -n '+luafile tests/test_nvim_restart.lua' +qa!
 ```
 
-The Python tests check Fish's limit handling, the empty-course safety guard,
+The Python tests check Fish's limit handling, empty publishing inputs,
 and assignment generation/Rex launching with a stub CLI. They never edit real
 coursework or create live Rex sessions. Temporary fixtures go to Trash.
 
