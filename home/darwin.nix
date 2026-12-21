@@ -1,4 +1,4 @@
-{ lib, pkgs, ... }:
+{ lib, pkgs, osConfig, ... }:
 
 {
   imports = [
@@ -34,6 +34,7 @@
 
   # Inline `brew shellenv` output so we skip the ~100ms Ruby fork per shell.
   # nix-homebrew shell integration is disabled in hosts/darwin/default.nix.
+  programs.fish.package = osConfig.programs.fish.package;
   programs.fish.shellInit = ''
     set -gx HOMEBREW_PREFIX /opt/homebrew
     set -gx HOMEBREW_CELLAR /opt/homebrew/Cellar

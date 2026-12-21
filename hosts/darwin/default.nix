@@ -7,6 +7,20 @@
 
 let
   theme = import ../../theme.nix;
+  # TODO: remove once Rex recognizes hard-linked Fish reliably (TECH_DEBT.md).
+  # Re-sign the copy so store optimisation cannot link it back to fish_key_reader.
+  rexFish = pkgs.runCommand "fish-rex-${pkgs.fish.version}" {
+    inherit (pkgs.fish) version meta;
+    passthru.shellPath = pkgs.fish.shellPath;
+  } ''
+    mkdir -p "$out/bin"
+    cp ${pkgs.fish}/bin/fish "$out/bin/fish"
+    source ${pkgs.darwin.signingUtils}
+    sign "$out/bin/fish"
+    ln -s fish "$out/bin/fish_key_reader"
+    ln -s fish "$out/bin/fish_indent"
+    ln -s ${pkgs.fish}/{etc,share} "$out/"
+  '';
 in
 
 {
@@ -166,7 +180,7 @@ in
 
   users.users.jbedm = {
     home = "/Users/jbedm";
-    shell = pkgs.fish;
+    shell = config.programs.fish.package;
   };
 
   # Determinate Nix handles the daemon; the module also auto-sets
@@ -178,11 +192,12 @@ in
 
   security.pam.services.sudo_local.touchIdAuth = true;
 
-  environment.shells = [ pkgs.fish ];
+  environment.shells = [ config.programs.fish.package ];
 
   programs = {
     fish = {
       enable = true;
+      package = rexFish;
       useBabelfish = true;
     };
     # nix-darwin defaults zsh on; disable its system shell setup explicitly.
