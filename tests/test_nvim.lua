@@ -45,14 +45,28 @@ local function check_picker_colors()
 
 	local item = {
 		path = "a.lua",
-		text = "a.lua │ -1 +1 │ ",
+		text = "a.lua │ -1 +1   │ function example()",
 		header = {},
 		hunk = { "@@ -1 +1 @@", "-local x = 1", "+local x = 2" },
 	}
 	render.hunks(buf, { item }, {})
 	assert(has(0, "MiniDiffSignDelete") and has(0, "MiniDiffSignAdd"))
+	assert(has(0, "PickerDiffAdd") and has(0, "@keyword.lua"))
+	for _, mark in ipairs(api.nvim_buf_get_extmarks(buf, -1, 0, -1, { details = true })) do
+		local d = mark[4]
+		if d.hl_group == "PickerDiffAdd" then
+			assert(d.hl_eol and d.end_row == 1 and d.end_col == 0 and d.priority > 201)
+			local color = api.nvim_get_hl(0, { name = d.hl_group, link = false })
+			assert(color.bg and not color.fg)
+		end
+	end
+	assert(api.nvim_buf_get_lines(buf, 0, 1, false)[1]:find("+ local x = 2", 1, true))
+	render.hunks(buf, { { path = item.path, text = item.text, hunk = { "@@ -1 +0,0 @@", "-  return x" } } }, {})
+	assert(api.nvim_buf_get_lines(buf, 0, 1, false)[1]:find("- return x", 1, true))
+	assert(has(0, "PickerDiffDelete") and has(0, "@keyword.return.lua"))
 	render.preview(buf, item)
 	assert(has(1, "@keyword.lua") and has(2, "@keyword.lua"))
+	assert(has(1, "PickerDiffDelete") and has(2, "PickerDiffAdd"))
 	item.hunk = { "@@ -1,2 +1,2 @@", " local x = 1", "-return x", "+return x + 1" }
 	render.preview(buf, item)
 	local keywords = 0

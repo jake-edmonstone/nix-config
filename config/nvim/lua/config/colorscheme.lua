@@ -59,7 +59,11 @@ else
     },
   })
 end
-local function apply_bar_highlights()
+local function apply_highlights()
+  for _, group in ipairs({ "DiffAdd", "DiffDelete" }) do
+    local color = vim.api.nvim_get_hl(0, { name = group, link = false })
+    vim.api.nvim_set_hl(0, "Picker" .. group, { bg = color.bg })
+  end
   for mode, color in pairs({
     Normal = purple,
     Insert = green,
@@ -92,5 +96,5 @@ local function apply_bar_highlights()
   vim.api.nvim_set_hl(0, "MiniTablineFill", { bg = "NONE" })
 end
 
-vim.api.nvim_create_autocmd("ColorScheme", { pattern = colorscheme, callback = apply_bar_highlights })
+vim.api.nvim_create_autocmd("ColorScheme", { pattern = colorscheme, callback = apply_highlights })
 vim.cmd.colorscheme(colorscheme)
