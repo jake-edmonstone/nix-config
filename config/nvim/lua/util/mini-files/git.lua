@@ -55,13 +55,15 @@ local status_priority = {
 }
 
 local function fetch_git_status(cwd, callback)
-  vim.system(
+  local ok = pcall(
+    vim.system,
     { "git", "--no-optional-locks", "status", "--ignored", "--porcelain=v1", "-z" },
     { cwd = cwd },
     function(content)
       callback(content.code == 0 and content.stdout or nil)
     end
   )
+  if not ok then callback(nil) end
 end
 
 local function parse_git_status(content)

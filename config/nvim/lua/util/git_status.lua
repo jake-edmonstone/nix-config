@@ -3,18 +3,22 @@ local M = {}
 function M.check()
   local cwd = vim.fn.getcwd()
   vim.system({ "git", "diff", "--check", "--relative" }, { cwd = cwd, text = true }, vim.schedule_wrap(function(result)
-    -- Git exits with 2 for check findings. Lines beginning with + are excerpts.
+    -- Git exits with 2 for check findings. A filename can also start with +.
     if result.code ~= 0 and result.code ~= 2 then
       return vim.notify(vim.trim(result.stderr or "Git diff failed"), vim.log.levels.ERROR)
     end
-    local items = {}
+    if result.code == 0 then return vim.notify("No issues in unstaged diff") end
+    local items, excerpt = {}, false
     for line in result.stdout:gmatch("[^\n]+") do
       local file, lnum, message = line:match("^(.-):(%d+): (.+)$")
-      if file and not vim.startswith(line, "+") then
+      if excerpt and vim.startswith(line, "+") then
+        excerpt = false
+      elseif file then
+        excerpt = true
         items[#items + 1] = { filename = vim.fs.joinpath(cwd, file), lnum = tonumber(lnum), text = message }
       end
     end
-    if #items == 0 then return vim.notify("No issues in unstaged diff") end
+    if #items == 0 then return vim.notify(result.stdout, vim.log.levels.WARN) end
     vim.fn.setqflist({}, " ", { title = "Git diff --check", items = items })
     vim.cmd.copen()
   end))

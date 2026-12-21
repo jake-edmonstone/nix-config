@@ -24,7 +24,6 @@ vim.lsp.enable({
   "jsonls",
   "html",
   "cssls",
-  "ts_ls",
 })
 
 safely("event:BufReadPre,BufNewFile~*.lean", function()

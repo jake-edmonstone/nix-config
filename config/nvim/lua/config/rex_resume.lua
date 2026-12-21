@@ -57,6 +57,7 @@ local function save()
   vim.v.this_session, vim.o.sessionoptions = session, options
   path = path or (tmp .. ".vim")
   if not ok or not uv.fs_rename(tmp, path) then
+    vim.system({ "trash", tmp })
     return
   end
 

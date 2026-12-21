@@ -29,7 +29,6 @@ let
       vscode-langservers-extracted # json/html/css/eslint LSPs (unrelated to VSCode at runtime)
       nil
       nixfmt
-      statix
     ])
     ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [ pkgs.clang-tools ];
 

@@ -40,7 +40,7 @@ vim.api.nvim_create_autocmd("BufReadPost", {
         and vim.api.nvim_buf_get_name(initial_buffer) == ""
         and vim.bo[initial_buffer].buftype == ""
         and not vim.bo[initial_buffer].modified
-        and initial_buffer ~= vim.api.nvim_get_current_buf()
+        and #vim.fn.win_findbuf(initial_buffer) == 0
       then
         vim.api.nvim_buf_delete(initial_buffer, {})
       end
