@@ -1,3 +1,10 @@
+-- Align wrapped text after list markers and optional task checkboxes.
+vim.opt_local.breakindent = true
+vim.opt_local.breakindentopt = "list:-1"
+vim.bo.formatlistpat = [[^\s*\%([-*+]\|\d\+[.)]\)\s\+\%(\[[ xX]\]\s\+\)\?\|]] .. vim.bo.formatlistpat
+vim.b.undo_ftplugin = (vim.b.undo_ftplugin and vim.b.undo_ftplugin .. " | " or "")
+  .. "setlocal breakindent< breakindentopt< formatlistpat<"
+
 local function map(mode, lhs, rhs, desc)
   vim.keymap.set(mode, lhs, rhs, { buffer = true, desc = desc })
   local undo = ("execute '%sunmap <buffer> %s'"):format(mode, lhs)
