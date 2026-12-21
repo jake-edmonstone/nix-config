@@ -1,3 +1,4 @@
+vim.o.exrc = true
 vim.o.spellfile = { vim.fn.stdpath("data") .. "/spell/en.utf-8.add" }
 vim.o.winborder = "rounded"
 vim.o.pumborder = "none"
