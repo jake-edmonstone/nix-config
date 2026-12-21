@@ -41,7 +41,6 @@ in
         column.ui = "auto";
         fetch = {
           prune = true;
-          prunetags = true;
           writeCommitGraph = true;
         };
         push = {

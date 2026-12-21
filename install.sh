@@ -63,7 +63,10 @@ if [[ "$nix_version" != *"Determinate Nix"* ]]; then
     https://install.determinate.systems/determinate-pkg/stable/Universal \
     -o "$pkg"
 
-  signature="$(spctl -a -vv -t install "$pkg" 2>&1 || true)"
+  if ! signature="$(spctl -a -vv -t install "$pkg" 2>&1)"; then
+    err "macOS rejected the Determinate installer: $signature"
+    exit 1
+  fi
   actual_team_id="$(printf '%s\n' "$signature" | awk -F '(' '/origin=/ { print $2 }' | tr -d '()')"
   if [[ "$actual_team_id" != "$DETERMINATE_TEAM_ID" ]]; then
     err "Determinate package signature did not match the expected developer"

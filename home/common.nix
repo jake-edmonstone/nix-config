@@ -57,7 +57,9 @@ in
     # ~/.hushlogin must be a real empty file rather than a store symlink so
     # login services can read it directly.
     activation.writeHushlogin = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-      run truncate -s 0 "$HOME/.hushlogin"
+      if [[ ! -e "$HOME/.hushlogin" && ! -L "$HOME/.hushlogin" ]]; then
+        run touch "$HOME/.hushlogin"
+      fi
     '';
   };
 
