@@ -57,7 +57,7 @@ if [[ "$nix_version" != *"Determinate Nix"* ]]; then
   fi
 
   tmpdir="$(mktemp -d)"
-  trap 'rm -rf "$tmpdir"' EXIT
+  trap 'trash "$tmpdir"' EXIT
   pkg="$tmpdir/Determinate.pkg"
   curl --proto '=https' --tlsv1.2 -sSfL \
     https://install.determinate.systems/determinate-pkg/stable/Universal \

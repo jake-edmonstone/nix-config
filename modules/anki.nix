@@ -70,7 +70,9 @@ in
     ''}
     ${lib.optionalString theme.isLight ''
       # This local add-on hardcodes a dark macOS titlebar.
-      run rm -rf "$addons/dracula_titlebar"
+      if [ -e "$addons/dracula_titlebar" ] || [ -L "$addons/dracula_titlebar" ]; then
+        run /usr/bin/trash "$addons/dracula_titlebar"
+      fi
     ''}
 
   '';
