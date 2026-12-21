@@ -16,6 +16,8 @@ require("mini.completion").setup({
   delay = { completion = 5 },
   lsp_completion = { source_func = "omnifunc", auto_setup = false },
 })
+vim.lsp.config("*", { capabilities = MiniCompletion.get_lsp_capabilities() })
+
 vim.api.nvim_create_autocmd("LspAttach", {
   callback = function(ev)
     local client = vim.lsp.get_client_by_id(ev.data.client_id)
@@ -31,14 +33,7 @@ vim.keymap.set("i", "<Tab>", function()
   end
   return vim.fn.complete_info({ "selected" }).selected == -1 and "<C-n><C-y>" or "<C-y>"
 end, { expr = true, desc = "Accept completion" })
-for key, direction in pairs({ ["<C-l>"] = 1, ["<C-h>"] = -1 }) do
-  vim.keymap.set({ "i", "s" }, key, function()
-    if not vim.snippet.active({ direction = direction }) then
-      return key
-    end
-    vim.schedule(function()
-      vim.snippet.jump(direction)
-    end)
-    return ""
-  end, { expr = true, desc = "Jump snippet" })
-end
+
+local map = require("mini.keymap").map_multistep
+map({ "i", "s" }, "<C-l>", { "vimsnippet_next" }, { desc = "Next snippet placeholder" })
+map({ "i", "s" }, "<C-h>", { "vimsnippet_prev" }, { desc = "Previous snippet placeholder" })
