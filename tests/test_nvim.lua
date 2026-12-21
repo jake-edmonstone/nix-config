@@ -33,9 +33,11 @@ local function check()
 	assert(vim.bo.shiftwidth == 2 and vim.bo.tabstop == 2 and vim.bo.softtabstop == 0)
 	assert(vim.bo.omnifunc == "")
 	vim.bo.filetype = "markdown"
+	assert(vim.wo.breakindent and vim.wo.breakindentopt == "list:-1")
 	assert(vim.fn.maparg("<Tab>", "i", false, true).buffer == 1)
 	vim.bo.filetype = "text"
 	assert(vim.bo.indentexpr == "" and vim.fn.maparg("<Tab>", "i", false, true).buffer == 0)
+	assert(vim.wo.breakindent and vim.wo.breakindentopt ~= "list:-1")
 	assert(vim.wait(1500, function()
 		return MiniSurround ~= nil and MiniFiles ~= nil
 	end), "deferred mini.surround or mini.files setup timed out")

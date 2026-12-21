@@ -27,6 +27,7 @@ vim.o.signcolumn = "yes"
 vim.o.cursorline = true
 vim.o.scrolloff = 4
 vim.o.linebreak = true
+vim.o.breakindent = true
 vim.o.splitbelow = true
 vim.o.splitright = true
 vim.o.undofile = true
