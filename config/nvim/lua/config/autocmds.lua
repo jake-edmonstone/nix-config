@@ -1,5 +1,7 @@
 local augroup = vim.api.nvim_create_augroup("UserConfig", { clear = true })
 
+require("mini.misc").setup_restore_cursor()
+
 vim.api.nvim_create_autocmd("TextYankPost", {
   group = augroup,
   callback = function()
