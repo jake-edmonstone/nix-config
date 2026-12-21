@@ -126,6 +126,20 @@ local function check()
 	vim.cmd.edit(vue)
 	vim.cmd.packadd = packadd
 	assert(package.loaded["nvim-ts-autotag"] and loads == 1, "expected exactly one autotag load")
+	local target = api.nvim_get_current_win()
+	MiniFiles.open(vim.uv.cwd())
+	local focused = false
+	api.nvim_create_autocmd("User", {
+		pattern = "MiniPickStart",
+		once = true,
+		callback = function()
+			focused = api.nvim_get_current_win() == MiniPick.get_picker_state().windows.main
+			api.nvim_feedkeys(vim.keycode("<CR>"), "nt", false)
+		end,
+	})
+	MiniPick.start({ source = { items = { "tests/README.md" } } })
+	assert(focused, "closing MiniFiles stole picker focus")
+	assert(api.nvim_get_current_win() == target and vim.fn.expand("%:t") == "README.md")
 	print("PASS: nvim mappings, deferred plugins, Typst commands, tabline and statusline")
 end
 

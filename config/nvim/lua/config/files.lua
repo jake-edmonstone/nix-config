@@ -15,7 +15,10 @@ vim.api.nvim_create_autocmd("User", {
   pattern = "MiniPickStart",
   callback = function()
     local explorer = files.get_explorer_state()
+    local picker = vim.api.nvim_get_current_win()
     if explorer and files.close() and vim.api.nvim_win_is_valid(explorer.target_window) then
+      -- Closing MiniFiles focuses its target, which would dismiss MiniPick.
+      vim.api.nvim_set_current_win(picker)
       MiniPick.set_picker_target_window(explorer.target_window)
     end
   end,
