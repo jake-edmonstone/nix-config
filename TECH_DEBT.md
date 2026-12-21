@@ -194,7 +194,7 @@ replace or remove the Rex rule as required by the native implementation.
 ## Rex Timewarrior status integration
 
 **Status:** Blocked by missing custom status-widget support in Rex as of
-2026-12-20.
+2026-12-21.
 
 The former tmux status line displayed the active Timewarrior tag and current
 interval duration, refreshed every five seconds. The native Rex
@@ -208,9 +208,10 @@ protocol is not a general-purpose replacement for a configurable status bar.
   it on 2026-10-30 and mentioned future plans without giving a timeline.
 - Rex Server `1.1.0-preview.1` (2026-12-18) introduced
   [block plugins](https://www.superlogical.com/rex/docs/reference/api#serverplugin_restart)
-  declared with `rex.plugin` in `init.lua`. They currently render a terminal UI
-  in a pane, not in the toolbar. The changelog mentions more UI types coming
-  later but does not promise status widgets.
+  declared with `rex.plugin` in `init.lua`. Server `1.1.0-preview.2` (2026-12-21)
+  added experimental support for writing blocks entirely in Lua with
+  `rex.block_type` and `rex.tui`. These blocks still render in a pane, not
+  in a persistent toolbar shared across tabs.
 - Considered [rex-statusline](https://github.com/kenbanks-peng/rex-statusline).
   It runs a background service and Oh My Posh to render a
   [floating overlay per tab](https://github.com/kenbanks-peng/rex-statusline/blob/main/docs/rex-integration.md).
