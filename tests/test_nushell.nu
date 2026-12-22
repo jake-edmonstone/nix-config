@@ -1,6 +1,8 @@
 use std/assert
 assert $env.config.rm.always_trash
 assert equal $env.config.edit_mode "vi"
+assert equal ($env.config.keybindings | where name starts-with "fzf_" | get name) [fzf_history]
+assert not ($env.__fzf_completer_registered? | default false)
 cd $nu.home-dir
 $env.USER = "test-user"
 assert not ((do $env.PROMPT_COMMAND | ansi strip) | str contains "test-user")

@@ -36,7 +36,8 @@ def prompt-path [] {
     let dir = $item.item
     $parent = ($parent | path join $dir)
     let base = $parent
-    if ($markers | any {|m| $base | path join $m | path exists }) {
+    let candidates = $markers | each {|m| $base | path join $m }
+    if ($candidates | path exists | any {|exists| $exists }) {
       $parts = ($parts | update $item.index $"($bold)($dir)($reset)($purple)")
     }
   }

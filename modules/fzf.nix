@@ -1,23 +1,14 @@
-_:
+{ config, ... }:
 
 let
   inherit (import ../theme.nix) palette;
-  fd = "fd --hidden --exclude .git --strip-cwd-prefix";
 in
 
 {
   programs.fzf = {
     enable = true;
-    enableNushellIntegration = true;
-    defaultCommand = fd;
-    fileWidget = {
-      command = fd;
-      options = [ "--preview 'bat -n --color=always --line-range :500 -- {}'" ];
-    };
-    changeDirWidget = {
-      command = "${fd} --type=d";
-      options = [ "--preview 'tree -C -L 2 -- {} | head -200'" ];
-    };
+    enableNushellIntegration = false;
+    defaultCommand = "fd --hidden --exclude .git --strip-cwd-prefix";
     colors = {
       fg = palette.foreground;
       hl = palette.purple;
@@ -31,4 +22,11 @@ in
     };
     defaultOptions = [ "--gutter=' '" ];
   };
+
+  # Keep upstream Ctrl-R without wrapping Nu's Tab completer.
+  programs.nushell.extraConfig = ''
+    $env.FZF_CTRL_T_COMMAND = ""
+    $env.FZF_ALT_C_COMMAND = ""
+    source ${config.programs.fzf.package}/share/fzf/key-bindings.nu
+  '';
 }

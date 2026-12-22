@@ -54,18 +54,21 @@ in
       completions.use_ls_colors = false;
     };
 
-    # Install the external completer before fzf wraps it.
-    extraConfig = lib.mkBefore (''
-      $env.config.completions.external.completer = {|place|
+    extraConfig = ''
+      # Inline completion avoids the background worker's redraw delay.
+      @interactive
+      def complete-external [place: record] {
         let spans = $place.command
-        try {
+        let results = try {
           if $spans.0 == "nh" {
             COMPLETE=nu ^nh -- ...($spans | skip 1) | from json
           } else {
             ^${lib.getExe pkgs.carapace} $spans.0 nushell ...$spans | from json
           }
         } catch { null }
+        if ($results | is-empty) { {completions: [], fallback: true} } else { $results }
       }
+      $env.config.completions.external.completer = {|place| complete-external $place }
 
       def --env mkcd [dir: path] { mkdir $dir; cd $dir }
 
@@ -79,6 +82,6 @@ in
 
       const theme = ${builtins.toJSON palette}
       $env.LS_COLORS = "${lsColors}"
-    '' + builtins.readFile ../config/nushell/theme.nu + builtins.readFile ../config/nushell/prompt.nu);
+    '' + builtins.readFile ../config/nushell/theme.nu + builtins.readFile ../config/nushell/prompt.nu;
   };
 }
