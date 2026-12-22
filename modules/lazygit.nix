@@ -45,9 +45,9 @@ in
         ];
       };
       os = {
+        open = "start {{filename}}";
+        openLink = "start {{link}}";
         editPreset = "nvim-remote";
-        edit = ''[ -n "$NVIM" ] && nvim --server "$NVIM" --remote-send "<C-\><C-n><cmd>close<cr>" && nvim --server "$NVIM" --remote {{filename}} || nvim {{filename}}'';
-        editAtLine = ''[ -n "$NVIM" ] && nvim --server "$NVIM" --remote-send "<C-\><C-n><cmd>close<cr>" && nvim --server "$NVIM" --remote {{filename}} && nvim --server "$NVIM" --remote-send ":{{line}}<CR>" || nvim +{{line}} {{filename}}'';
       };
     };
   };
