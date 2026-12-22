@@ -3,6 +3,20 @@
 Temporary workarounds and blocked updates in this configuration. Keep the
 corresponding `TODO` comments in the code until each item is resolved.
 
+## Nushell login environment
+
+**Status:** On 2026-12-21, generating the fresh login environment at build
+time reduced median time to the first prompt from 39 to 25 ms on this Mac.
+[Home Manager's Nushell loader](https://github.com/nix-community/home-manager/blob/master/modules/programs/nushell.nix)
+still runs for partially initialized sessions. The fast path relies on its
+initialization markers and assumes managed exports are static for this user.
+
+- Recheck when adding session variables that depend on runtime state. The
+  config check compares exports against stock Home Manager with a Rex path.
+- When upstream provides equivalent native initialization or the speedup
+  disappears, remove `modules/nushell-login.nix`, its Darwin import and the
+  stock-versus-optimized comparison. Verify fresh and nested shells.
+
 ## mini.nvim 0.19.0 in nixpkgs
 
 **Status:** [mini.nvim 0.19.0](https://github.com/nvim-mini/mini.nvim/releases/tag/v0.19.0)

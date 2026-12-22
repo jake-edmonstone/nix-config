@@ -1,6 +1,11 @@
-{ pkgs, nvim, homeConfig }:
+{ pkgs, nvim, system }:
 let
-  nuFile = name: homeConfig.home.file."${homeConfig.programs.nushell.configDir}/${name}".source;
+  homeConfig = system.config.home-manager.users.jbedm;
+  stock = system.extendModules {
+    modules = [ { home-manager.users.jbedm.disabledModules = [ ../modules/nushell-login.nix ]; } ];
+  };
+  fileFor = home: name: home.home.file."${home.programs.nushell.configDir}/${name}".source;
+  nuFile = fileFor homeConfig;
   # Test fixtures stay inside the disposable build directory.
   trash = pkgs.writeShellScriptBin "trash" ''
     set -eu
@@ -21,6 +26,20 @@ in
   config = check "config-tests" [ pkgs.python3 pkgs.nushell pkgs.jq pkgs.bash ] ''
     export XDG_CONFIG_HOME="$HOME/.config"
     mkdir -p "$XDG_CONFIG_HOME/nushell"
+    # Use the configured identity to exercise the fast path, but keep Nu's
+    # files in the disposable directory and compare exports without ordering.
+    login_env() {
+      env -i HOME=${homeConfig.home.homeDirectory} USER=${homeConfig.home.username} \
+        TERM=xterm-256color PATH=/custom:/usr/bin:/bin REX_BIN_DIR="/test rex/bin" \
+        "''${@:2}" ${pkgs.nushell}/bin/nu --no-history --config-home "$XDG_CONFIG_HOME/nushell" \
+        --env-config "$1" -c '^${pkgs.coreutils}/bin/env -0' | sort -z
+    }
+    for marker in "" __NIX_DARWIN_SET_ENVIRONMENT_DONE=1 __HM_SESS_VARS_SOURCED=1; do
+      login_env ${fileFor stock.config.home-manager.users.jbedm "env.nu"} $marker > "$TMPDIR/stock"
+      login_env ${nuFile "env.nu"} $marker > "$TMPDIR/actual"
+      grep -azq '^PATH=/test rex/bin:' "$TMPDIR/actual"
+      cmp "$TMPDIR/stock" "$TMPDIR/actual"
+    done
     nu --config ${nuFile "config.nu"} \
       --plugin-config ${nuFile "plugin.msgpackz"} \
       -c 'source tests/test_nushell.nu'

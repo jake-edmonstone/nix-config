@@ -3,6 +3,7 @@
 {
   imports = [
     ./common.nix
+    ../modules/nushell-login.nix
     ../modules/rex.nix
     ../modules/hammerspoon.nix
     # ../modules/anki.nix

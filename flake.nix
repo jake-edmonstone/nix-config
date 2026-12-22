@@ -64,7 +64,7 @@
       packages.aarch64-darwin.darwin-rebuild = nix-darwin.packages.aarch64-darwin.darwin-rebuild;
       packages.aarch64-darwin.nvim = (editorsFor nixpkgs.legacyPackages.aarch64-darwin).neovim;
       checks.aarch64-darwin = import ./tests {
-        homeConfig = self.darwinConfigurations.Jakes-MacBook.config.home-manager.users.jbedm;
+        system = self.darwinConfigurations.Jakes-MacBook;
         pkgs = nixpkgs.legacyPackages.aarch64-darwin;
         nvim = (editorsFor nixpkgs.legacyPackages.aarch64-darwin).neovim;
       };
