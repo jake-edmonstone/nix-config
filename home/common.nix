@@ -23,7 +23,6 @@ in
     ../modules/nh.nix
     ../modules/copilot.nix
     ../modules/scripts.nix
-    ../modules/vim.nix
   ];
 
   home = {
