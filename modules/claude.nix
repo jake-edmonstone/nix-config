@@ -7,17 +7,6 @@
 
 let
   theme = import ../theme.nix;
-  rgb =
-    if theme.isDark then
-      {
-        dir = "189;147;249";
-        git = "255;121;198";
-      }
-    else
-      {
-        dir = "136;57;239";
-        git = "234;118;203";
-      };
 in
 
 {
@@ -36,8 +25,8 @@ in
 
   home.file.".claude/statusline.sh" = {
     source = pkgs.replaceVars ../config/claude/statusline.sh {
-      dirRgb = rgb.dir;
-      gitRgb = rgb.git;
+      dirRgb = theme.toRGB lib theme.palette.purple;
+      gitRgb = theme.toRGB lib theme.palette.pink;
     };
     executable = true;
   };

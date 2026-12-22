@@ -33,16 +33,16 @@ if is_dark then
   overrides.MiniDiffSignDelete = { link = "GitSignsDelete" }
 
   -- Match Delta's diff backgrounds.
-  overrides.DiffAdd = { bg = "#002800", fg = "#F8F8F2" }
-  overrides.DiffDelete = { bg = "#3f0001", fg = "#F8F8F2" }
+  overrides.DiffAdd = { bg = palette.diffAdd, fg = palette.foreground }
+  overrides.DiffDelete = { bg = palette.diffDelete, fg = palette.foreground }
 
   -- Delta-like dark red/green background blocks for mini.diff overlays.
-  overrides.MiniDiffOverDelete = { bg = "#3f0001" }
-  overrides.MiniDiffOverChange = { bg = "#901011" }
-  overrides.MiniDiffOverContext = { bg = "#3f0001" }
-  overrides.MiniDiffOverAdd = { bg = "#002800" }
-  overrides.MiniDiffOverChangeBuf = { bg = "#006000" }
-  overrides.MiniDiffOverContextBuf = { bg = "#002800" }
+  overrides.MiniDiffOverDelete = { bg = palette.diffDelete }
+  overrides.MiniDiffOverChange = { bg = palette.diffDeleteEmphasis }
+  overrides.MiniDiffOverContext = { bg = palette.diffDelete }
+  overrides.MiniDiffOverAdd = { bg = palette.diffAdd }
+  overrides.MiniDiffOverChangeBuf = { bg = palette.diffAddEmphasis }
+  overrides.MiniDiffOverContextBuf = { bg = palette.diffAdd }
 end
 
 if is_dark then

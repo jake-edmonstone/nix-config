@@ -1,9 +1,22 @@
 let
   mode = "dark"; # "light" or "dark"
 
+  channels = lib: hex: map
+    (i: lib.trivial.fromHexString (builtins.substring i 2 hex))
+    [ 1 3 5 ];
+
+  # Round to five decimal places without relying on Nix's float formatting.
+  normalized = lib: value:
+    if value == 255 then "1.00000"
+    else "0." + lib.fixedWidthNumber 5 (builtins.div (value * 100000 + 127) 255);
+
   palettes = {
     dark = {
       name = "Dracula";
+      diffAdd = "#002800";
+      diffDelete = "#3F0001";
+      diffAddEmphasis = "#006000";
+      diffDeleteEmphasis = "#901011";
       background = "#282A36";
       currentLine = "#44475A";
       currentLineSolid = "#353747";
@@ -47,5 +60,7 @@ in
   inherit mode palette palettes;
   isDark = mode == "dark";
   isLight = mode == "light";
+  toRGB = lib: hex: lib.concatMapStringsSep ";" toString (channels lib hex);
+  toNormalizedRGB = lib: hex: lib.concatMapStringsSep " " (normalized lib) (channels lib hex);
   noHash = color: builtins.substring 1 6 color;
 }

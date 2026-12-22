@@ -1,36 +1,8 @@
-{ config, pkgs, ... }:
+{ config, lib, pkgs, ... }:
 
 let
   theme = import ../theme.nix;
-  rgbPalettes = {
-    dark = {
-      background = "0.15686 0.16471 0.21176";
-      foreground = "0.97255 0.97255 0.94902";
-      selection = "0.26667 0.27843 0.35294";
-      comment = "0.38431 0.44706 0.64314";
-      red = "1.00000 0.33333 0.33333";
-      orange = "1.00000 0.72157 0.42353";
-      yellow = "0.94510 0.98039 0.54902";
-      green = "0.31373 0.98039 0.48235";
-      cyan = "0.54510 0.91373 0.99216";
-      purple = "0.74118 0.57647 0.97647";
-      pink = "1.00000 0.47451 0.77647";
-    };
-    light = {
-      background = "0.93725 0.94510 0.96078";
-      foreground = "0.29804 0.30980 0.41176";
-      selection = "0.80000 0.81569 0.85490";
-      comment = "0.48627 0.49804 0.57647";
-      red = "0.82353 0.05882 0.22353";
-      orange = "0.99608 0.39216 0.04314";
-      yellow = "0.87451 0.55686 0.11373";
-      green = "0.25098 0.62745 0.16863";
-      cyan = "0.09020 0.57255 0.60000";
-      purple = "0.53333 0.22353 0.93725";
-      pink = "0.91765 0.46275 0.79608";
-    };
-  };
-  rgb = rgbPalettes.${theme.mode};
+  rgb = builtins.mapAttrs (_: theme.toNormalizedRGB lib) theme.palette;
 in
 
 {
@@ -61,7 +33,7 @@ in
     config = {
       # Background (area around the PDF pages)
       background_color = rgb.background;
-      dark_mode_background_color = rgbPalettes.dark.background;
+      dark_mode_background_color = theme.toNormalizedRGB lib theme.palettes.dark.background;
 
       # Custom document recoloring, when toggled in Sioyek.
       custom_background_color = rgb.background;
