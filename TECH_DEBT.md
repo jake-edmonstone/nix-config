@@ -118,6 +118,22 @@ was marked completed on 2026-11-03.
   override and its `TODO`. Restart Neovim in Rex and verify `:checkhealth snacks`,
   an image-file preview, and inline images before removing this entry.
 
+## Rex tab startup on macOS
+
+**Status:** Keep native Cmd-T. On 2026-12-21, Rex 1.1.0-preview.2 took a
+median 97 ms to reach the first prompt via the terminal API. Explicitly
+setting Nu and its arguments still used `/usr/bin/login` (100 ms). Setting
+`login=false` and launching `nu -il` directly took 65 ms. These timings
+include CLI overhead, not the Mac client's rendering time.
+
+- Track [native login bypass](https://discord.com/channels/1546797889009881158/1572421950280704132),
+  [slow local splits](https://discord.com/channels/1546797889009881158/1569650453904359465)
+  and [restored panes ignoring the startup command](https://discord.com/channels/1546797889009881158/1578014499036729364).
+- Recheck when Rex offers a native server setting or optimizes login.
+  Compare fresh tabs and splits, then verify working directory, SSH agent,
+  file limits and program resume after a server restart before switching.
+  Retire this entry if the delay disappears.
+
 ## Remote sudo in Rex
 
 **Status:** Both `nh darwin switch` and `sudo -v` stalled without a terminal
