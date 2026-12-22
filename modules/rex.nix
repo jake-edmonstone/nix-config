@@ -32,10 +32,10 @@ in
   xdg.configFile."rex/themes/Dracula".text = themeFile theme.palettes.dark;
   xdg.configFile."rex/themes/Catppuccin Latte".text = themeFile theme.palettes.light;
 
-  programs.fish.interactiveShellInit = ''
-    if set -q REX_BIN_DIR; and test -n "$REX_BIN_DIR"
-      fish_add_path --path --move "$REX_BIN_DIR"
-    end
+  programs.nushell.extraEnv = ''
+    if ($env.REX_BIN_DIR? | is-not-empty) {
+      $env.PATH = ($env.PATH | prepend $env.REX_BIN_DIR | uniq)
+    }
   '';
 
   targets.darwin.defaults."com.superlogical.rex" = {

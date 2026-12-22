@@ -11,7 +11,8 @@ XDG_DATA_HOME="$(mktemp -d)" XDG_CACHE_HOME="$(mktemp -d)" XDG_STATE_HOME="$(mkt
 XDG_DATA_HOME="$(mktemp -d)" XDG_CACHE_HOME="$(mktemp -d)" XDG_STATE_HOME="$(mktemp -d)" NVIM_LOG_FILE=/tmp/nvim-restart.log nvim --headless -i NONE -n '+luafile tests/test_nvim_restart.lua' +qa!
 ```
 
-The Python tests check Fish's limit handling, empty publishing inputs,
+The config check loads the generated Nushell configuration and tests trash defaults,
+vi mode, SSH context and Git status. The Python tests check empty publishing inputs
 and assignment generation/Rex launching with a stub CLI. They never edit real
 coursework or create live Rex sessions. Temporary fixtures go to Trash.
 
@@ -137,12 +138,12 @@ CPU and resident memory cover Neovim only, excluding language servers.
 The suite does not launch Typst preview.
 
 Set `BENCH_COMPLETION_DELAY` to override mini.completion's delay in milliseconds
-for the writing suite only (including zero). For example, in Fish:
+for the writing suite only (including zero). For example, in Nushell:
 
-```fish
-for ms in 0 5 10 15 30
-    env BENCH_COMPLETION_DELAY=$ms NVIM_LOG_FILE=/tmp/nvim-writing.log python -B tests/bench_nvim.py --suite writing --runs 1 --output /tmp/writing-$ms.json
-end
+```nu
+for ms in [0 5 10 15 30] {
+    env $"BENCH_COMPLETION_DELAY=($ms)" NVIM_LOG_FILE=/tmp/nvim-writing.log python -B tests/bench_nvim.py --suite writing --runs 1 --output $"/tmp/writing-($ms).json"
+}
 ```
 
 `typing_requests` and `menu_requests` count completion requests started during

@@ -140,30 +140,6 @@ rejected as wrapped by `fish_key_reader` before shutdown.
   reopen in their original panes after a macOS update without manually
   stopping Rex. A server-only restart does not exercise the same shutdown path.
 
-## Rex misidentifying Fish during program resume
-
-**Status:** On 2026-12-21, Rex logs showed `wrapper=fish_key_reader` on
-five Neovim and two Codex registrations. Rex rejected records with
-`reason=wrapped` before shutdown, independently of the reboot issue.
-
-Fish 4.9.3's `fish` and `fish_key_reader` share an inode locally. The
-[Fish process identification report](https://discord.com/channels/1546797889009881158/1564713700303052903)
-and [pane title issue](https://discord.com/channels/1546797889009881158/1560227027519541289)
-describe similar symptoms, not confirmed resume failures. Hard-link ambiguity
-is a suspected cause, not yet reproduced in isolation.
-
-[Resume rules](https://www.superlogical.com/rex/docs/customize/resume-rules)
-match commands, not shell aliases. The temporary `rexFish` package in
-`hosts/darwin/default.nix` re-signs a copy of Fish to prevent Nix store
-deduplication with the original helpers and uses symlinks for both helpers.
-Home Manager uses the same package. Trust rules are unchanged.
-
-Monitor new Rex panes for `wrapper=fish_key_reader` after activation. After
-an upstream fix, remove `rexFish` and the Fish package assignments in
-`hosts/darwin/default.nix` and `home/darwin.nix`. With stock Fish, check
-repeated direct launches of Neovim and Codex for wrapper rejections and
-verify both programs resume after a server restart.
-
 ## Local Neovim resume in Rex
 
 **Status:** As of 2026-12-16, native OSC 7577 support is still pending in
@@ -215,7 +191,7 @@ protocol is not a general-purpose replacement for a configurable status bar.
 - Considered [rex-statusline](https://github.com/kenbanks-peng/rex-statusline).
   It runs a background service and Oh My Posh to render a
   [floating overlay per tab](https://github.com/kenbanks-peng/rex-statusline/blob/main/docs/rex-integration.md).
-  Its documented shell integrations cover Bash and Zsh, not Fish.
+  Its documented shell integrations cover Bash and Zsh, not Nushell.
 - No workaround is installed: avoid nesting tmux solely for its status line
   or dedicating a Rex pane to a timer. The tmux module and its status helper
   have been removed as part of the migration to Rex; Timewarrior remains installed.

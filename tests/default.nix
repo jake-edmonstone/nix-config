@@ -1,6 +1,6 @@
-{ pkgs, nvim }:
+{ pkgs, nvim, homeConfig }:
 let
-  fishInit = (import ../modules/fish.nix { inherit pkgs; }).programs.fish.interactiveShellInit;
+  nuFile = name: homeConfig.home.file."${homeConfig.programs.nushell.configDir}/${name}".source;
   # Test fixtures stay inside the disposable build directory.
   trash = pkgs.writeShellScriptBin "trash" ''
     set -eu
@@ -18,11 +18,12 @@ let
     '';
 in
 {
-  config = check "config-tests" [ pkgs.python3 pkgs.fish pkgs.jq pkgs.bash ] ''
-    mkdir -p "$HOME/.config/fish"
-    ln -s ${pkgs.fishPlugins.tide.src}/functions "$HOME/.config/fish/functions"
-    # Seed the same universal settings used by the non-interactive prompt.
-    sed -n '/^ *set -U tide_/p' ${pkgs.writeText "init.fish" fishInit} | fish
+  config = check "config-tests" [ pkgs.python3 pkgs.nushell pkgs.jq pkgs.bash ] ''
+    export XDG_CONFIG_HOME="$HOME/.config"
+    mkdir -p "$XDG_CONFIG_HOME/nushell"
+    nu --config ${nuFile "config.nu"} \
+      --plugin-config ${nuFile "plugin.msgpackz"} \
+      -c 'source tests/test_nushell.nu'
     python3 -B -m unittest discover -s tests -p 'test_*.py' -v
   '';
   neovim = check "neovim-tests" [ nvim ] ''

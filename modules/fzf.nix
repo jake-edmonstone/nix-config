@@ -8,7 +8,7 @@ in
 {
   programs.fzf = {
     enable = true;
-    enableFishIntegration = true;
+    enableNushellIntegration = true;
     defaultCommand = fd;
     fileWidget = {
       command = fd;
@@ -16,7 +16,7 @@ in
     };
     changeDirWidget = {
       command = "${fd} --type=d";
-      options = [ "--preview 'eza --tree --level=2 --color=always -- {} | head -200'" ];
+      options = [ "--preview 'tree -C -L 2 -- {} | head -200'" ];
     };
     colors = {
       fg = palette.foreground;

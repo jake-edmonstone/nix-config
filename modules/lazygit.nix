@@ -9,7 +9,7 @@ in
 {
   programs.lazygit = {
     enable = true;
-    enableFishIntegration = false;
+    enableNushellIntegration = false;
 
     settings = {
       disableStartupPopups = true;

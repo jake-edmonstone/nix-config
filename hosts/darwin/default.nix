@@ -7,20 +7,6 @@
 
 let
   theme = import ../../theme.nix;
-  # TODO: remove once Rex recognizes hard-linked Fish reliably (TECH_DEBT.md).
-  # Re-sign the copy so store optimisation cannot link it back to fish_key_reader.
-  rexFish = pkgs.runCommand "fish-rex-${pkgs.fish.version}" {
-    inherit (pkgs.fish) version meta;
-    passthru.shellPath = pkgs.fish.shellPath;
-  } ''
-    mkdir -p "$out/bin"
-    cp ${pkgs.fish}/bin/fish "$out/bin/fish"
-    source ${pkgs.darwin.signingUtils}
-    sign "$out/bin/fish"
-    ln -s fish "$out/bin/fish_key_reader"
-    ln -s fish "$out/bin/fish_indent"
-    ln -s ${pkgs.fish}/{etc,share} "$out/"
-  '';
 in
 
 {
@@ -178,9 +164,12 @@ in
   nixpkgs.hostPlatform = "aarch64-darwin";
   nixpkgs.config.allowUnfree = true;
 
+  users.knownUsers = [ "jbedm" ];
   users.users.jbedm = {
+    uid = 501;
+    gid = 20;
     home = "/Users/jbedm";
-    shell = config.programs.fish.package;
+    shell = pkgs.nushell;
   };
 
   # Determinate Nix handles the daemon; the module also auto-sets
@@ -192,14 +181,9 @@ in
 
   security.pam.services.sudo_local.touchIdAuth = true;
 
-  environment.shells = [ config.programs.fish.package ];
+  environment.shells = [ pkgs.nushell ];
 
   programs = {
-    fish = {
-      enable = true;
-      package = rexFish;
-      useBabelfish = true;
-    };
     # nix-darwin defaults zsh on; disable its system shell setup explicitly.
     zsh.enable = false;
   };
@@ -215,9 +199,7 @@ in
     enable = true;
     user = "jbedm";
     autoMigrate = true;
-    # Disabled: we set brew env in programs.fish.shellInit directly (inline
-    # instead of eval'ing brew shellenv, saves ~100ms per shell).
-    enableFishIntegration = false;
+    # Homebrew variables are set in home/darwin.nix.
     enableZshIntegration = false;
   };
 

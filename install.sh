@@ -26,6 +26,11 @@ if [[ "$(id -un)" != "$EXPECTED_USER" ]]; then
   exit 1
 fi
 
+if [[ "$(id -u)" != 501 || "$(id -g)" != 20 ]]; then
+  err "Check users.users.$EXPECTED_USER.uid and gid in hosts/darwin/default.nix before installing"
+  exit 1
+fi
+
 if [[ "$DOTFILES" != "$EXPECTED_DOTFILES" ]]; then
   err "This configuration must be cloned to '$EXPECTED_DOTFILES'"
   err "Current checkout: '$DOTFILES'"

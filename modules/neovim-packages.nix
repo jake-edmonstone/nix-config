@@ -74,7 +74,6 @@ let
         cpp
         css
         diff
-        fish
         git_config
         git_rebase
         gitattributes
@@ -92,6 +91,7 @@ let
         markdown
         markdown_inline
         nix
+        nu
         python
         query
         regex

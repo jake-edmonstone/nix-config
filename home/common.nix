@@ -12,7 +12,7 @@ in
 {
   imports = [
     ../modules/git.nix
-    ../modules/fish.nix
+    ../modules/nushell.nix
     ../modules/fzf.nix
     ../modules/lazygit.nix
     ../modules/neovim.nix
@@ -24,7 +24,6 @@ in
     ../modules/copilot.nix
     ../modules/scripts.nix
     ../modules/vim.nix
-    ../modules/zoxide.nix
   ];
 
   home = {
@@ -76,12 +75,7 @@ in
     };
 
     fd.enable = true;
-
-    eza = {
-      enable = true;
-      icons = "always";
-      enableFishIntegration = true; # generates ls, ll, la, lt, lla aliases
-    };
+    zoxide.enable = true;
 
     pandoc.enable = true;
 

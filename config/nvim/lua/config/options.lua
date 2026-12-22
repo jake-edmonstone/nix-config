@@ -1,3 +1,6 @@
+-- Keep :! and plugin shell commands POSIX-compatible under Nushell.
+if vim.fn.fnamemodify(vim.o.shell, ":t") == "nu" then vim.o.shell = "/bin/sh" end
+
 vim.o.exrc = true
 vim.o.spellfile = { vim.fn.stdpath("data") .. "/spell/en.utf-8.add" }
 vim.o.winborder = "rounded"
