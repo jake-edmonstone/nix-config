@@ -47,7 +47,10 @@
       ...
     }:
     let
-      overlays = [ codex-cli.overlays.default ];
+      overlays = [
+        codex-cli.overlays.default
+        (import ./modules/nushell-overlay.nix)
+      ];
       # `nix fmt` — RFC 166 formatter wrapped in treefmt so `nix fmt .` works
       # without the "passing directories is deprecated" warning current nix emits
       # for bare pkgs.nixfmt as a formatter. nixfmt-tree is the documented
@@ -65,7 +68,7 @@
       packages.aarch64-darwin.nvim = (editorsFor nixpkgs.legacyPackages.aarch64-darwin).neovim;
       checks.aarch64-darwin = import ./tests {
         system = self.darwinConfigurations.Jakes-MacBook;
-        pkgs = nixpkgs.legacyPackages.aarch64-darwin;
+        pkgs = self.darwinConfigurations.Jakes-MacBook.pkgs;
         nvim = (editorsFor nixpkgs.legacyPackages.aarch64-darwin).neovim;
       };
 
