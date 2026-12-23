@@ -24,6 +24,30 @@ substitution, mappings, optional plugins, Typst commands and both bars.
 The restart test repeats Typst FileType setup and cleanup before deferred plugins
 run, without actually restarting the terminal.
 
+## Nushell performance
+
+Run manually on macOS with Python 3.11+, Git and the installed Home Manager
+Nushell config. Use compatible Nu binaries and a checkout on a named branch.
+
+```sh
+python tests/bench_nushell.py
+python tests/bench_nushell.py --runs 3 --repo ~/nix-config
+python tests/bench_nushell.py --binary /path/to/stock/nu --compare /path/to/patched/nu
+```
+
+Both binaries use the same installed config and plugins with history disabled.
+Login shells start with a minimal environment. Nested shells inherit exports
+from the corresponding binary's login shell. A separate input check types a
+command before waiting for Git and checks its output after the redraw.
+
+Times measure PTY output, not Rex rendering. **first** and **git** start at
+process launch and end at the first λ and branch label respectively.
+**next** and **next git** start when submitting a small print command and
+measure the following prompt and branch. Each case gets two warmups, then
+15 randomized rounds by default. Compare medians and p90 in the same run:
+CPU idle time affects startup. Keep the minimum launch spacing
+(`--interval-ms`, default 400) longer than the slowest case for fair comparisons.
+
 ## Neovim performance
 
 Run from the repo with the installed Nix wrappers, Python 3 and Git. The default
