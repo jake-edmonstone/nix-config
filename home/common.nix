@@ -31,8 +31,6 @@ in
 
     sessionVariables.TYPST_ROOT = "${config.home.homeDirectory}/work";
 
-    sessionPath = [ "${config.home.homeDirectory}/.local/bin" ];
-
     packages = with pkgs; [
       typst
       elan

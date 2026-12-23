@@ -1,304 +1,138 @@
-#!/usr/bin/env bash
-set -euo pipefail
+#!/usr/bin/env -S nu --no-config-file
 
-usage() {
-  cat <<'EOF'
-Usage:
-  new-assignment --course <course> --assignment <id> --layout <spec>
-
-Examples:
-  new-assignment --course pmath347 --assignment 11 --layout "1ab,2abc,3,4,5"
-  new-assignment --course pmath367 --assignment 2.5 --layout "1a,2"
-EOF
+def fail [message: string] {
+  error make {msg: $"new-assignment: ($message)"}
 }
 
-die() {
-  printf 'new-assignment: %s\n' "$*" >&2
-  exit 1
+def questions [layout: string] {
+  let tokens = ($layout | str replace --all --regex '\s' '' | split row ',')
+  let rows = ($tokens | parse -r '^(?<number>[0-9]+)(?<parts>[a-z]*)$' | update number { into int })
+  if ($rows | length) != ($tokens | length) { fail "invalid layout token" }
+  if ($rows.number | uniq | length) != ($rows | length) { fail "duplicate question number" }
+
+  $rows | each {|q|
+    if $q.number < 1 { fail "question numbers must be positive" }
+    let parts = ($q.parts | split chars)
+    if $parts != ($parts | sort | uniq) { fail "part letters must be strictly increasing" }
+    {number: $q.number, parts: $parts}
+  }
 }
 
-require_cmd() {
-  command -v "$1" >/dev/null 2>&1 || die "required command not found: $1"
+def rex-client [] {
+  let target = ($env.REX_CLIENT? | default "")
+  let clients = (rex --autostart=false client ls --json | from json | get clients
+    | where connection_state == "connected"
+    | where info.kind? == "app"
+    | where info.platform? == "macos"
+    | where principal.transport? == "unix"
+    | where {|c| $target == "" or $c.client_id == $target or $c.info.label? == $target })
+  if ($clients | length) != 1 { fail "open one local Rex app or set REX_CLIENT" }
+  $clients.0.client_id
 }
 
-course=""
-assignment_raw=""
-layout=""
-
-while [[ $# -gt 0 ]]; do
-  case "$1" in
-  --course)
-    [[ $# -ge 2 ]] || die "--course requires a value"
-    course="$2"
-    shift 2
-    ;;
-  --assignment)
-    [[ $# -ge 2 ]] || die "--assignment requires a value"
-    assignment_raw="$2"
-    shift 2
-    ;;
-  --layout)
-    [[ $# -ge 2 ]] || die "--layout requires a value"
-    layout="$2"
-    shift 2
-    ;;
-  --force)
-    die "--force is disabled: this script never overwrites existing assignments"
-    ;;
-  -h | --help)
-    usage
-    exit 0
-    ;;
-  *)
-    die "unknown argument: $1"
-    ;;
-  esac
-done
-
-[[ -n "$course" ]] || die "--course is required"
-[[ -n "$assignment_raw" ]] || die "--assignment is required"
-[[ -n "$layout" ]] || die "--layout is required"
-[[ "$course" =~ ^[A-Za-z0-9._-]+$ ]] || die "invalid --course (allowed: letters, numbers, dot, underscore, hyphen)"
-[[ "$assignment_raw" =~ ^[0-9]+([.][0-9]+)?$ ]] || die "invalid --assignment (expected an integer or decimal identifier)"
-
-require_cmd rex
-require_cmd nvim
-require_cmd jq
-require_cmd trash
-
-clients="$(rex --autostart=false client ls --json)" || die "cannot contact Rex; open Rex first"
-client="$(jq -er --arg target "${REX_CLIENT:-}" '
-  [.clients[] | select(.connection_state == "connected"
-    and .info.kind == "app" and .info.platform == "macos"
-    and .principal.transport == "unix")
-    | select($target == "" or .client_id == $target or .info.label == $target)]
-  | if length == 1 then .[0].client_id
-    else error("open one local Rex app, or set REX_CLIENT to its full client ID") end
-' <<<"$clients")" || die "cannot select Rex client; open Rex and check REX_CLIENT"
-
-work_root="${TYPST_ROOT:-$HOME/work}"
-undergrad_root="$work_root/academic/undergrad"
-
-course_dirs=()
-while IFS= read -r course_dir; do
-  course_dirs+=("$course_dir")
-done < <(find "$undergrad_root" -mindepth 2 -maxdepth 2 -type d -name "$course" -print | sort)
-
-case "${#course_dirs[@]}" in
-0)
-  die "course not found under $undergrad_root: $course"
-  ;;
-1)
-  assignments_root="${course_dirs[0]}/assignments"
-  ;;
-*)
-  printf 'new-assignment: course is ambiguous: %s\n' "$course" >&2
-  printf '  %s\n' "${course_dirs[@]}" >&2
-  exit 1
-  ;;
-esac
-
-[[ -d "$assignments_root" ]] || die "assignments directory not found: $assignments_root"
-
-if [[ "$assignment_raw" =~ ^[0-9]+$ ]]; then
-  assignment_norm="$((10#$assignment_raw))"
-else
-  assignment_norm="$assignment_raw"
-fi
-
-main_base="a$assignment_norm"
-
-use_padded_single_digit=0
-if find "$assignments_root" -mindepth 1 -maxdepth 1 -type d -name 'a0[0-9]' | grep -q .; then
-  use_padded_single_digit=1
-fi
-
-if [[ "$assignment_raw" == *.* ]]; then
-  folder_name="a$assignment_raw"
-else
-  assignment_int="$((10#$assignment_raw))"
-  if ((assignment_int < 10 && use_padded_single_digit == 1)); then
-    folder_name="$(printf 'a%02d' "$assignment_int")"
-  else
-    folder_name="a$assignment_int"
-  fi
-fi
-
-target_dir="$assignments_root/$folder_name"
-session_name_raw="typst-${course}-a${assignment_norm}"
-session_name="$(printf '%s' "$session_name_raw" | tr -c '[:alnum:]' '_')"
-sessions="$(rex --autostart=false ls --json)" || die "cannot list Rex sessions"
-jq -e --arg label "$session_name" '[.sessions[] | select(.label == $label)] | length == 0' \
-  <<<"$sessions" >/dev/null || die "Rex session label already exists: $session_name"
-if ! mkdir "$target_dir"; then
-  die "target already exists or could not be created: $target_dir"
-fi
-
-cleanup_partial_assignment() {
-  local status=$?
-  trash "$target_dir" || true
-  exit "$status"
-}
-trap cleanup_partial_assignment EXIT
-
-declare -a qnums=()
-declare -a qparts=()
-seen_q="|"
-
-IFS=',' read -r -a raw_tokens <<<"$layout"
-[[ ${#raw_tokens[@]} -gt 0 ]] || die "empty layout"
-
-for raw in "${raw_tokens[@]}"; do
-  token="${raw//[[:space:]]/}"
-  [[ -n "$token" ]] || die "layout contains an empty token"
-  [[ "$token" =~ ^[0-9]+[a-z]*$ ]] || die "invalid layout token: $token"
-
-  qnum_raw="${token%%[a-z]*}"
-  if [[ "$qnum_raw" =~ ^[0-9]+$ ]]; then
-    qnum="$((10#$qnum_raw))"
-  else
-    qnum="$qnum_raw"
-  fi
-  ((qnum > 0)) || die "question numbers must be >= 1: $token"
-  parts="${token#"$qnum_raw"}"
-
-  if [[ "$seen_q" == *"|$qnum|"* ]]; then
-    die "duplicate question number in layout: $qnum"
-  fi
-  seen_q+="$qnum|"
-
-  if [[ -n "$parts" ]]; then
-    seen_part="|"
-    prev=""
-    for ((i = 0; i < ${#parts}; i++)); do
-      p="${parts:i:1}"
-      if [[ "$seen_part" == *"|$p|"* ]]; then
-        die "duplicate part letter in token: $token"
-      fi
-      seen_part+="$p|"
-      if [[ -n "$prev" && "$p" < "$prev" ]]; then
-        die "part letters must be increasing in token: $token"
-      fi
-      prev="$p"
-    done
-  fi
-
-  qnums+=("$qnum")
-  qparts+=("$parts")
-done
-
-find_header_line() {
-  local f line
-  while IFS= read -r f; do
-    line="$(grep -m1 '#show: assignment-header(' "$f" || true)"
-    if [[ -n "$line" ]]; then
-      printf '%s\n' "$line"
-      return 0
-    fi
-  done < <(find "$assignments_root" -mindepth 2 -maxdepth 2 -type f -name '*.typ' | sort)
-  return 1
+def assignment-root [course: string] {
+  let work = ($env.TYPST_ROOT? | default ($nu.home-dir | path join work))
+  cd ($work | path join academic undergrad)
+  let matches = (glob --no-file --no-symlink $"*/($course)")
+  if ($matches | is-empty) { fail $"course not found: ($course)" }
+  if ($matches | length) > 1 { fail $"course is ambiguous: ($course)" }
+  let root = ($matches.0 | path join assignments)
+  if ($root | path type) != "dir" { fail $"assignments directory not found: ($root)" }
+  $root
 }
 
-header_line="$(find_header_line || true)"
-title_prefix="Assignment"
-course_term="$(printf '%s' "$course" | tr '[:lower:]' '[:upper:]')"
-if [[ -n "$header_line" && "$header_line" =~ assignment-header\(\"([^\"]+)\",[[:space:]]*\"([^\"]+)\" ]]; then
-  old_title="${BASH_REMATCH[1]}"
-  course_term="${BASH_REMATCH[2]}"
-  if [[ "$old_title" =~ ^(.+[^0-9[:space:]])[[:space:]]+[0-9.]+$ ]]; then
-    title_prefix="${BASH_REMATCH[1]}"
-  fi
-fi
-
-new_title="$title_prefix $assignment_norm"
-main_file="$target_dir/$main_base.typ"
-
-declare -a created_files=()
-
-record_file_write() {
-  local path="$1"
-  created_files+=("$path")
+# Reuse the first previous header, including the course's term and title style.
+def header [course: string] {
+  for file in (glob --no-dir --no-symlink "*/*.typ" | sort) {
+    let line = (open --raw $file | lines | where { str contains '#show: assignment-header(' } | first 1)
+    if ($line | is-empty) { continue }
+    let match = ($line | parse -r 'assignment-header\("(?<title>[^"]+)",\s*"(?<term>[^"]+)"')
+    if ($match | is-empty) { break }
+    let prefix = ($match.0.title | parse -r '^(?<prefix>.+[^0-9\s])\s+[0-9.]+$')
+    return {title: ($prefix.0.prefix? | default "Assignment"), term: $match.0.term}
+  }
+  {title: "Assignment", term: ($course | str uppercase)}
 }
 
-record_file_write "$main_file"
-{
-  printf '#import "../../course-preamble.typ": *\n'
-  printf '#show: preamble\n'
-  printf '//#set text(12pt)\n'
-  printf '#show: assignment-header("%s", "%s")\n' "$new_title" "$course_term"
-  printf '#show: setup-counters(1)\n\n'
+def generate [base: string, title: string, term: string, items: list] {
+  let preamble = '#import "../../course-preamble.typ": *'
+  let solution = $"($preamble)\n#solution\nTODO\n"
+  mut lines = [$preamble '#show: preamble' '//#set text(12pt)'
+    $"#show: assignment-header\(\"($title)\", \"($term)\"\)" '#show: setup-counters(1)' '']
+  for q in $items {
+    $lines ++= ['#question-box[' '  TODO' ']']
+    let single = ($q.parts | is-empty)
+    let parts = if $single { [""] } else { $q.parts }
+    for part in ($parts | enumerate) {
+      let file = $"($base)-($q.number)($part.item).typ"
+      if not $single {
+        $lines ++= [$"#part-box\(($part.index + 1)\)[" '  TODO' ']']
+      }
+      $lines ++= [$'#include "($file)"']
+      $solution | save $file
+    }
+    $lines ++= ['']
+  }
+  $lines | append '' | str join (char nl) | save $"($base).typ"
+}
 
-  for idx in "${!qnums[@]}"; do
-    qnum="${qnums[$idx]}"
-    parts="${qparts[$idx]}"
+# Generate a Typst assignment and open it in a new Rex session.
+def main [
+  --course: string     # Course directory, e.g. pmath347
+  --assignment: string # Integer or decimal identifier, e.g. 2.5
+  --layout: string     # Question numbers and parts, e.g. 1ab,2abc,3
+] {
+  if ($course | is-empty) or $course !~ '^[A-Za-z0-9._-]+$' or $course in ['.' '..'] {
+    fail "invalid or missing --course"
+  }
+  if ($assignment | is-empty) or $assignment !~ '^[0-9]+(\.[0-9]+)?$' {
+    fail "invalid or missing --assignment"
+  }
+  if ($layout | is-empty) { fail "--layout is required" }
+  let items = (questions $layout)
+  let editor = (which nvim | first | get path)
+  if (which trash | is-empty) { fail "trash is required" }
+  let client = (rex-client)
+  let root = (assignment-root $course)
+  cd $root
+  let id = if ($assignment | str contains '.') { $assignment } else { $assignment | into int | into string }
+  let base = $"a($id)"
+  let padded = ($id =~ '^[0-9]$' and (glob --no-file 'a0[0-9]' | is-not-empty))
+  let target = ($root | path join (if $padded { $"a0($id)" } else { $base }))
+  let label = ($"typst-($course)-($base)" | str replace -ar '[^a-zA-Z0-9]' '_')
+  let sessions = (rex --autostart=false ls --json | from json | get sessions)
+  if ($sessions | any {|s| $s.label? == $label }) { fail $"Rex session label already exists: ($label)" }
+  let h = (header $course)
 
-    if [[ -z "$parts" ]]; then
-      subfile="$main_base-$qnum.typ"
-      printf '#question-box[\n'
-      printf '  TODO\n'
-      printf ']\n'
-      printf '#include "%s"\n\n' "$subfile"
-    else
-      printf '#question-box[\n'
-      printf '  TODO\n'
-      printf ']\n'
-      part_index=1
-      for ((i = 0; i < ${#parts}; i++)); do
-        part="${parts:i:1}"
-        subfile="$main_base-$qnum$part.typ"
-        printf '#part-box(%d)[\n' "$part_index"
-        printf '  TODO\n'
-        printf ']\n'
-        printf '#include "%s"\n' "$subfile"
-        ((part_index++))
-      done
-      printf '\n'
-    fi
-  done
-} >"$main_file"
+  # Unlike Nu's mkdir, external mkdir fails if the target already exists.
+  ^mkdir $target
+  try {
+    cd $target
+    generate $base $"($h.title) ($id)" $h.term $items
+  } catch {|err|
+    ^trash $target
+    error make $err.raw
+  }
 
-for idx in "${!qnums[@]}"; do
-  qnum="${qnums[$idx]}"
-  parts="${qparts[$idx]}"
-  if [[ -z "$parts" ]]; then
-    sub_path="$target_dir/$main_base-$qnum.typ"
-    record_file_write "$sub_path"
-    {
-      printf '#import "../../course-preamble.typ": *\n'
-      printf '#solution\n'
-      printf 'TODO\n'
-    } >"$sub_path"
-  else
-    for ((i = 0; i < ${#parts}; i++)); do
-      part="${parts:i:1}"
-      sub_path="$target_dir/$main_base-$qnum$part.typ"
-      record_file_write "$sub_path"
-      {
-        printf '#import "../../course-preamble.typ": *\n'
-        printf '#solution\n'
-        printf 'TODO\n'
-      } >"$sub_path"
-    done
-  fi
-done
-
-# File generation is complete. Preserve the assignment if Rex or Neovim
-# cannot be started; those launch failures should not destroy valid work.
-trap - EXIT
-
-printf 'new-assignment: target directory: %s\n' "$target_dir"
-if [[ ${#created_files[@]} -gt 0 ]]; then
-  printf 'new-assignment: created files:\n'
-  for f in "${created_files[@]}"; do
-    printf '  %s\n' "$f"
-  done
-fi
-created="$(rex new "$session_name" -c "$target_dir" --json -- "$(command -v nvim)" "$main_file")" ||
-  die "could not create Rex session; generated files preserved at $target_dir"
-session_id="$(jq -er '.session_id | select(type == "string" and length > 0)' <<<"$created")" ||
-  die "Rex returned no session ID; files preserved at $target_dir; inspect rex ls before retrying"
-printf 'new-assignment: Rex session: %s (%s)\n' "$session_name" "$session_id"
-printf 'new-assignment: opening main file: %s\n' "$main_file"
-
-rex --autostart=false -C "$client" 'do' session.select "session_id=$session_id" ||
-  die "could not display $session_id; files preserved; select it in Rex or enable Remote Control"
+  # Launch failures must never discard completed coursework.
+  let file = ($target | path join $"($base).typ")
+  print $"new-assignment: target directory: ($target)"
+  print "new-assignment: created files:"
+  print $"  ($file)"
+  for path in (ls $target | get name | where {|p| $p != $file }) { print $"  ($path)" }
+  let session = try {
+    rex new $label -c $target --json -- $editor $file | from json | get session_id
+  } catch {
+    fail $"could not create Rex session; files preserved at ($target)"
+  }
+  if ($session | describe) != "string" or ($session | is-empty) {
+    fail $"Rex returned no session ID; files preserved at ($target)"
+  }
+  print $"new-assignment: Rex session: ($label) \(($session)\)"
+  print $"new-assignment: opening main file: ($file)"
+  try {
+    rex --autostart=false -C $client do session.select $"session_id=($session)"
+  } catch {
+    fail $"could not display ($session); files preserved; select it in Rex or enable Remote Control"
+  }
+}

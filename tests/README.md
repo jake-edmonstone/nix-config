@@ -12,8 +12,9 @@ XDG_DATA_HOME="$(mktemp -d)" XDG_CACHE_HOME="$(mktemp -d)" XDG_STATE_HOME="$(mkt
 ```
 
 The config check loads the generated Nushell configuration and tests trash defaults,
-vi mode, SSH context and Git status. The Python tests check empty publishing inputs
-and assignment generation/Rex launching with a stub CLI. They never edit real
+vi mode, SSH context and Git status. The Python tests check publishing with a
+stub Typst compiler and local Git remotes, plus assignment generation and
+Rex launching with a stub CLI. They never edit real
 coursework or create live Rex sessions. Temporary fixtures go to Trash.
 
 The mini.files test checks rendered status placement/colors, directory

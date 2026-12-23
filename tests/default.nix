@@ -23,7 +23,7 @@ let
     '';
 in
 {
-  config = check "config-tests" [ pkgs.python3 pkgs.nushell pkgs.jq pkgs.bash ] ''
+  config = check "config-tests" [ pkgs.python3 pkgs.nushell pkgs.bash ] ''
     export XDG_CONFIG_HOME="$HOME/.config"
     mkdir -p "$XDG_CONFIG_HOME/nushell"
     # Use the configured identity to exercise the fast path, but keep Nu's

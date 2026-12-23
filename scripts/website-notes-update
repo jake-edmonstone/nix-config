@@ -1,73 +1,43 @@
-#!/usr/bin/env bash
-set -euo pipefail
+#!/usr/bin/env -S nu --no-config-file
+const publishing = (path self | path expand | path dirname | path join lib publishing.nu)
+use $publishing [publish work-root website-root]
 
-WORK_DIR="${TYPST_ROOT:-$HOME/work}"
-WEBSITE_DIR="$HOME/projects/jake-edmonstone.github.io"
-WEBSITE_NOTES_REL="documents/course-notes"
-DATE=$(date +%Y-%m-%d)
-
-usage() {
-  echo "Usage: website-notes-update COURSE [COURSE ...] | --all"
-  echo "Publishes notes and pushes both repositories. --all updates existing website PDFs."
+def published [] {
+  let dir = (website-root | path join documents course-notes)
+  if not ($dir | path exists) { return [] }
+  cd $dir
+  glob --no-dir '*-notes.pdf' | sort | each { path basename | str replace -r '-notes\.pdf$' '' }
 }
 
-if (( $# == 0 )); then usage >&2; exit 2; fi
-if [[ $1 == --help || $1 == -h ]]; then usage; exit 0; fi
-if [[ $1 == --all ]]; then
-  if (( $# != 1 )); then usage >&2; exit 2; fi
-  shift
-  for pdf in "$WEBSITE_DIR/$WEBSITE_NOTES_REL/"*-notes.pdf; do
-    [[ -f $pdf ]] || continue
-    name=${pdf##*/}
-    set -- "$@" "${name%-notes.pdf}"
-  done
-  if (( $# == 0 )); then echo "No published notes found." >&2; exit 1; fi
-fi
-
-shopt -s nullglob
-note_paths=()
-pdfs=()
-seen=" "
-for course in "$@"; do
-  if [[ ! $course =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]*$ ]]; then
-    echo "Invalid course: $course" >&2
+# Compile course notes and push both repositories.
+def main [
+  ...courses: string
+  --all  # Update every course already published on the website
+] {
+  if $all == ($courses | is-not-empty) {
+    print --stderr "Usage: website-notes-update COURSE [COURSE ...] | --all"
     exit 2
-  fi
-  [[ $seen != *" $course "* ]] || continue
-  seen+="$course "
-  mains=("$WORK_DIR"/academic/undergrad/*/"$course"/notes/main.typ)
-  if (( ${#mains[@]} != 1 )); then
-    echo "Expected one notes/main.typ for $course, found ${#mains[@]}." >&2
+  }
+  let names = if $all { published } else { $courses | uniq }
+  if ($names | is-empty) {
+    print --stderr "No published notes found."
     exit 1
-  fi
-  relative=${mains[0]#"$WORK_DIR"/}
-  note_paths+=("${relative%/main.typ}")
-  pdfs+=("$WEBSITE_NOTES_REL/$course-notes.pdf")
-done
+  }
 
-tmpdir=$(mktemp -d)
-trap 'trash "$tmpdir"' EXIT
-for i in "${!pdfs[@]}"; do
-  echo "Compiling ${note_paths[$i]}..."
-  typst compile --root "$WORK_DIR" --input target=website \
-    "$WORK_DIR/${note_paths[$i]}/main.typ" "$tmpdir/$i.pdf"
-done
-
-# Only replace website PDFs once all selected documents compile.
-for i in "${!pdfs[@]}"; do
-  cp "$tmpdir/$i.pdf" "$WEBSITE_DIR/${pdfs[$i]}"
-done
-
-commit_changes() {
-  local repo=$1 message=$2
-  shift 2
-  git -C "$repo" add -- "$@"
-  if ! git -C "$repo" diff --cached --quiet -- "$@"; then
-    git -C "$repo" commit --only -m "$message" -- "$@"
-  fi
+  let root = (work-root)
+  cd $root
+  let docs = ($names | each {|course|
+    if $course !~ '^[a-zA-Z0-9][a-zA-Z0-9_-]*$' {
+      print --stderr $"Invalid course: ($course)"
+      exit 2
+    }
+    let matches = (glob --no-dir $"academic/undergrad/*/($course)/notes/main.typ")
+    if ($matches | length) != 1 {
+      error make {msg: $"Expected one notes/main.typ for ($course), found ($matches | length)."}
+    }
+    let pdf = $"($course)-notes.pdf"
+    {source: ($matches.0 | path relative-to $root), pdf: $pdf, destination: $"documents/course-notes/($pdf)"}
+  })
+  let sources = ($docs.source | each { path dirname })
+  publish --website $docs $sources "update notes" "update notes"
 }
-
-commit_changes "$WORK_DIR" "update notes $DATE" "${note_paths[@]}"
-commit_changes "$WEBSITE_DIR" "update notes $DATE" "${pdfs[@]}"
-git -C "$WORK_DIR" push
-git -C "$WEBSITE_DIR" push

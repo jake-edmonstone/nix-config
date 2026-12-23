@@ -1,26 +1,31 @@
 {
   config,
+  editors,
   lib,
   pkgs,
   ...
 }:
 
 let
-  repo = "${config.home.homeDirectory}/nix-config/scripts";
-  # Filter to regular files only — otherwise a stray .DS_Store / subdir / symlink
-  # in ../scripts becomes a deployed entry in ~/.local/bin/.
-  scripts = lib.attrNames (lib.filterAttrs (_: t: t == "regular") (builtins.readDir ../scripts));
+  nu = lib.getExe config.programs.nushell.package;
+  publishPath = lib.makeBinPath [ config.programs.git.package pkgs.typst ];
+  assignmentPath = lib.makeBinPath [ editors.neovim pkgs.coreutils ];
 in
 {
-  home.packages = [ pkgs.jq ];
-  # Mutable symlinks — tracked scripts can be edited without rebuilding. New
-  # scripts appear in the flake and deploy after they are added to Git's index.
-  home.file = lib.listToAttrs (
-    map (
-      name:
-      lib.nameValuePair ".local/bin/${name}" {
-        source = config.lib.file.mkOutOfStoreSymlink "${repo}/${name}";
+  home.packages = [
+    (pkgs.runCommand "personal-scripts" { nativeBuildInputs = [ pkgs.makeWrapper ]; } ''
+      # Rex and macOS trash come from the caller's PATH.
+      install_script() {
+        local name=$1 deps=$2
+        makeWrapper ${nu} "$out/bin/$name" \
+          --add-flags "--no-config-file ${../scripts}/$name" \
+          --prefix PATH : "$deps"
+        "$out/bin/$name" --help > /dev/null
       }
-    ) scripts
-  );
+
+      install_script new-assignment ${assignmentPath}
+      install_script resume-update ${publishPath}
+      install_script website-notes-update ${publishPath}
+    '')
+  ];
 }
