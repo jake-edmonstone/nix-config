@@ -55,6 +55,10 @@ in
     };
 
     extraConfig = ''
+      def l [] {
+        ls | sort-by -i { |f| $f.type != "dir" } name | grid -ic
+      }
+
       # Inline completion avoids the background worker's redraw delay.
       @interactive
       def complete-external [place: record] {
