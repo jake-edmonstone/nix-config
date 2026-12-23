@@ -1,5 +1,8 @@
--- Keep :! and plugin shell commands POSIX-compatible under Nushell.
-if vim.fn.fnamemodify(vim.o.shell, ":t") == "nu" then vim.o.shell = "/bin/sh" end
+vim.o.shell = "nu"
+vim.o.shellcmdflag = "--stdin --no-newline -c"
+-- Capture both ripgrep's stdout and compiler diagnostics on stderr.
+vim.o.shellredir = "out+err> %s"
+vim.o.shellpipe = "out+err> %s"
 
 vim.o.exrc = true
 vim.o.spellfile = { vim.fn.stdpath("data") .. "/spell/en.utf-8.add" }
