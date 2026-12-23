@@ -17,17 +17,41 @@ initialization markers and assumes managed exports are static for this user.
   disappears, remove `modules/nushell-login.nix`, its Darwin import and the
   stock-versus-optimized comparison. Verify fresh and nested shells.
 
+## Nushell asynchronous Git repaint
+
+**Status:** [Reedline #1356](https://github.com/nushell/reedline/pull/1356)
+is open as of 2026-12-22. Stock Nushell 0.117.0 uses Reedline 0.53.0,
+which can wait up to 100 ms for input before repainting a completed Git job.
+In 30 interactive login trials per build in this repo, the patch moved median
+Git visibility from 134 to 52 ms and the first prompt from 25 to 31 ms.
+Commands typed during the asynchronous update survived all five trials.
+
+- `modules/nushell-overlay.nix` pins the PR's [terminal wake commit](https://github.com/nushell/reedline/commit/7562f8995de3e1a27f00d8e9c9fbbebf53a3ea8e),
+  not just its diff. It keeps Nu's SQLite dependency and adapts the edit
+  command parser. This requires a local Nushell build.
+- The override falls back to stock on any Nushell version change. Check the
+  new release's Cargo.lock for a Reedline release containing the fix.
+- Before retiring the overlay, run the [Nushell benchmark](tests/README.md#nushell-performance)
+  from this repo with both binaries and a compatible config:
+  `python tests/bench_nushell.py --binary /path/to/patched/nu --compare /path/to/stock/nu`.
+  Compare median and p90 for login and nested shells. Stock should match the
+  patched build's prompt responsiveness without the old ~100 ms Git redraw
+  delay on either the first or subsequent prompts. Require the input checks
+  to pass and verify history search and completions manually.
+- Once stock passes, remove the overlay file and its `flake.nix` import.
+  Keep Git asynchronous and run `nix build --no-link .#checks.aarch64-darwin.config`.
+
 ## mini.nvim 0.19.0 in nixpkgs
 
 **Status:** [mini.nvim 0.19.0](https://github.com/nvim-mini/mini.nvim/releases/tag/v0.19.0)
-was released on 2026-12-17. On 2026-12-18, the locked package,
-[nixpkgs master](https://github.com/NixOS/nixpkgs/blob/master/pkgs/applications/editors/vim/plugins/generated.nix)
-and [nixpkgs-unstable](https://github.com/NixOS/nixpkgs/blob/nixpkgs-unstable/pkgs/applications/editors/vim/plugins/generated.nix)
-still packaged `vimPlugins.mini-nvim` at 0.18.0.
+reached nixpkgs master on 2026-12-21 via [PR #605465](https://github.com/NixOS/nixpkgs/pull/605465)
+([version bump](https://github.com/NixOS/nixpkgs/commit/077ed7a0733ea98c4293049dd75ef255e3e15d5c)).
+As of 2026-12-22, [nixpkgs-unstable](https://github.com/NixOS/nixpkgs/blob/nixpkgs-unstable/pkgs/applications/editors/vim/plugins/generated.nix)
+and the locked revision still package `vimPlugins.mini-nvim` at 0.18.0.
 The editor temporarily pins 0.19.0 in `modules/neovim-packages.nix`.
 
 - Check `vimPlugins.mini-nvim.version` on upstream `nixpkgs-unstable`, not
-  just the lockfile. Master is an early signal. When unstable reaches 0.19.0
+  just the lockfile. When unstable reaches 0.19.0
   or newer, flag that it's time to run `nix flake update nixpkgs` and
   replace the entire `mini-nvim.overrideAttrs` expression with plain
   `mini-nvim` so future updates follow nixpkgs again.
@@ -56,12 +80,12 @@ mentions a possible `mini.extra` integration, not a release commitment.
 
 ## Typst docs MCP protocol stability
 
-**Status:** On 2026-12-17, installed Codex CLI 0.179.0 and
+**Status:** On 2026-12-22, installed Codex CLI 0.179.0 and
 [upstream main](https://github.com/openai/codex/blob/main/codex-rs/features/src/lib.rs)
 still classified `mcp_2026_07_28` as under development. It is off by default.
 Enabling it triggers a startup warning. The unpatched server's `typst_docs`
 tool returned the official [Heading reference](https://typst.app/docs/reference/model/heading/)
-with Codex 0.175.0 on 2026-12-09.
+with Codex 0.179.0 on 2026-12-22.
 
 - `modules/codex.nix` enables `features.mcp_2026_07_28` and sets
   `CODEX_MCP_PROTOCOL_VERSION=2026-07-28` on the Typst server entry. See the
@@ -94,8 +118,8 @@ verify a cold Hyper-P launch of the installed copy after switching.
 ## Snacks image detection in Rex
 
 **Status:** [Snacks #3008](https://github.com/folke/snacks.nvim/issues/3008)
-is open as of 2026-12-16. It requests standalone PNG support; verify inline
-images separately. Neither upstream nor either installed copy recognizes Rex.
+is open as of 2026-12-22. It requests standalone PNG support; verify inline
+images separately. Upstream still does not recognize Rex.
 
 Snacks' supported-terminal table does not include Rex, so it reports missing
 Kitty graphics support and cannot select inline Unicode-placeholder rendering.
@@ -161,7 +185,9 @@ That sequence is not confirmed locally.
 Rex logged a clean shutdown and restored all 10 sessions and 25 panes. It
 relaunched two LazyGit and three Neovim instances, but attempted no Codex
 resumes despite six earlier registrations. Two Neovim records were separately
-rejected as wrapped by `fish_key_reader` before shutdown.
+rejected as wrapped by `fish_key_reader` before shutdown. Switching to Nushell
+removes that Fish-specific ambiguity for new panes, but does not address
+the missing Codex resumes.
 
 - Until verified, try stopping the Rex server manually before macOS updates.
   Recover missing sessions with `codex resume` or `nvim -S <snapshot>` using
