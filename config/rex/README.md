@@ -20,14 +20,22 @@ No additional Rex server is installed.
 The dashboard uses Rex's experimental Lua block API (tested on Server
 1.1.0-preview.4). After switching, run `rex config check` and `rex config reload`,
 then reload Hammerspoon 2. Set Rex Quick Terminal to This Mac and enable
-closing on focus loss. Hyper-H toggles the same dashboard over any app.
+closing on focus loss. Hyper-W toggles the same dashboard over any app.
 It occupies the Quick Terminal, leaving normal tabs alone. While
 tracking, click the macOS menu bar timer to open a specific period.
+
+On one display, switching away with Hyper parks a single Rex workspace at
+the bottom-left edge so Quick Terminal can open without revealing it. Use
+Hyper-T or Hyper-N to bring it back. If Hammerspoon is unavailable, activate
+Rex and choose Window > Center or Fill. With multiple displays or workspace
+windows, Hammerspoon uses normal app hiding instead.
 
 - `n`, type or paste a name, Enter: create and start a task. Escape cancels.
 - Click, scroll, or use `j`/`k` or arrows to select a task. Double-click or
   press Enter to resume or switch. `s`: stop.
 - Click Today, Week or Month or press `1`/`2`/`3`. `h`/`l`: previous or next period.
+- Purple bars show each task's share of the selected period's tracked time.
+  Below 56 columns, task rows show only names and durations.
 - Click any footer action to run it.
 - The dashboard refreshes on focus. Press `r` for external edits while focused,
   or `q` or Escape to hide without stopping the timer.

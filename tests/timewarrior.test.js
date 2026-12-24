@@ -3,7 +3,66 @@ const test = require("node:test");
 const { spawnSync } = require("node:child_process");
 const setupTimewarrior = require("../config/hammerspoon/timewarrior.js");
 
-test("launcher toggles only for Hyper-H or hidden panels and keeps the latest report", async () => {
+test("Rex parking, normal layouts, recovery and native hiding fallback", () => {
+  class HSRect {
+    constructor(x, y, w, h) { Object.assign(this, { x, y, w, h }); }
+  }
+  const screen = { frame: new HSRect(0, 33, 1470, 923) };
+  const screens = [screen];
+  const corner = new HSRect(-1469, 916, 1470, 923);
+  const win = {
+    screen, frame: corner, isStandard: true, isFocused: true,
+    moveAndResize(frame, duration) {
+      assert.equal(duration, 0);
+      this.frame = frame.y === 955 ? new HSRect(frame.x, 916, frame.w, frame.h) : frame;
+      return true;
+    },
+  };
+  const panel = { isStandard: false };
+  let hides = 0;
+  const app = {
+    bundleID: "com.superlogical.rex", kind: "standard", allWindows: [panel, win],
+    isRunning: true, isActive: true, focusedWindow: win, hide() { hides++; }, unhide() {},
+  };
+  const helium = { ...app, focusedWindow: { ...win } };
+  const keys = {};
+  const hs = {
+    application: {
+      matchingBundleID: id => id === app.bundleID ? app : helium,
+      runningApplications: () => [app],
+    },
+    hotkey: { bind: () => true, createModal: () => ({ bind: (_, k, fn) => { keys[k] = fn; } }) },
+    screen: { all: () => screens, main: () => screen },
+    timer: { absoluteTime: () => 0 },
+  };
+  const ctx = { hs, HSRect, require: () => () => {} };
+  require("node:vm").runInNewContext(require("node:fs").readFileSync("config/hammerspoon/init.js", "utf8"), ctx);
+  assert.deepEqual(win.frame, screen.frame);
+  const away = () => ctx.hideOthers(["com.apple.Safari"]);
+  away();
+  away();
+  assert.deepEqual(win.frame, corner);
+  keys.t();
+  assert.deepEqual(win.frame, screen.frame);
+  away();
+  keys.n();
+  assert.deepEqual(win.frame, new HSRect(0, 33, 882, 923));
+  away();
+  hs.onShutdown("reload");
+  assert.deepEqual(win.frame, screen.frame);
+  assert.equal(hides, 0);
+  screens.push(screen);
+  away();
+  screens.pop();
+  app.allWindows.push({ ...win });
+  away();
+  app.allWindows.pop();
+  win.moveAndResize = () => false;
+  away();
+  assert.equal(hides, 3);
+});
+
+test("launcher toggles only for Hyper-W or hidden panels and keeps the latest report", async () => {
   let launch, hyper, finish;
   const requests = [];
   const panel = { title: "Window 123 - quick-terminal", isVisible: true, isStandard: false };
@@ -12,7 +71,7 @@ test("launcher toggles only for Hyper-H or hidden panels and keeps the latest re
     application: { matchingBundleID: () => app },
     hotkey: {
       bind: () => true,
-      createModal: () => ({ bind(_, key, fn) { if (key === "h") hyper = fn; } }),
+      createModal: () => ({ bind(_, key, fn) { if (key === "w") hyper = fn; } }),
     },
     fs: { homeDirectory: () => "/test" },
     task: { runAsync(path, args) {

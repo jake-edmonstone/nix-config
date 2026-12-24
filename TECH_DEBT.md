@@ -227,7 +227,7 @@ replace or remove the Rex rule as required by the native implementation.
 
 **Status:** Tested the native Timewarrior dashboard on an isolated Rex
 Server 1.1.0-preview.4 on 2026-12-24. All three reports reused one block.
-After activation, verify Hyper-H toggles Quick Terminal from Rex and other
+After activation, verify Hyper-W toggles Quick Terminal from Rex and other
 apps without moving tabs, and that Escape, q and focus loss hide it. Check
 the Hammerspoon menu timer follows task switches, opens each report and
 disappears on stop. If this meets the need, retire this entry without
@@ -254,9 +254,29 @@ protocol is not a general-purpose replacement for a configurable status bar.
   [floating overlay per tab](https://github.com/kenbanks-peng/rex-statusline/blob/main/docs/rex-integration.md).
   Its documented shell integrations cover Bash and Zsh, not Nushell.
 
+## Rex Quick Terminal visibility
+
+**Workaround:** With normal app hiding, press Hyper-G, close GitHub's window
+with the red button, then press Hyper-W. Rex's main workspace appears behind
+Quick Terminal. Explicitly unhiding Rex avoids raising it over another window
+but still exposes it on an empty desktop.
+
+- `config/hammerspoon/init.js` parks a single Rex workspace in the bottom-left
+  corner on one display. Hyper-T and Hyper-N restore it; Cmd-Tab alone may not.
+  Multiple displays or workspaces fall back to app hiding.
+- Track [Rex's Quick Terminal action](https://www.superlogical.com/rex/docs/reference/mac-actions#action-client-quick-terminal-toggle).
+  The [Rex Dock report](https://discord.com/channels/1546797889009881158/1584823632058777690)
+  has a different trigger. [Ghostty #8414](https://github.com/ghostty-org/ghostty/issues/8414)
+  describes the same macOS hiding issue.
+- When Rex can show only the panel while the app is hidden, test normal
+  hiding without the explicit unhide. Repeat the GitHub case and test over
+  Safari. Verify dismissal leaves the workspace hidden and Hyper-T and
+  Hyper-N still restore their layouts. Then remove `parked`, `parkRex`,
+  `recoverRex`, their call sites and the parking-specific tests and docs.
+
 ## Rex standalone floating blocks
 
-**Status:** Hyper-H uses [Quick Terminal](https://www.superlogical.com/rex/docs/reference/mac-settings#quick-terminal-window)
+**Status:** Hyper-W uses [Quick Terminal](https://www.superlogical.com/rex/docs/reference/mac-settings#quick-terminal-window)
 as a dedicated Timewarrior panel. A floating layer inside a tab cannot appear
 over other apps on its own. Detaching a tab previously moved the wrong tab.
 
@@ -267,7 +287,7 @@ over other apps on its own. Detaching a tab previously moved the wrong tab.
   Mac client lookup in `config/hammerspoon/init.js` and
   `config/rex/{dashboard,quick_terminal}.lua`. Retest whether the explicit
   unhide is still needed to keep the main Rex window behind the current app.
-- Retire after verifying Hyper-H and menu reports reuse one panel from Rex
+- Retire after verifying Hyper-W and menu reports reuse one panel from Rex
   and Safari, no tabs move, and q, Escape and focus loss dismiss the panel
   without stopping the timer.
 

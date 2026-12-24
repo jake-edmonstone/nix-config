@@ -72,9 +72,43 @@ function withTargets(ids, ready) {
   });
 }
 
+// Leave one point on screen so macOS keeps the workspace on this display.
+// Rex clamps the title bar up to 40 points above the bottom edge.
+function parked(frame, screen) {
+  return frame && Math.abs(frame.x + frame.w - screen.x - 1) < 1 &&
+    frame.y >= screen.y + screen.h - 64 && frame.y < screen.y + screen.h;
+}
+
+function parkRex(app) {
+  const screens = hs.screen.all();
+  if (screens.length !== 1) return false;
+  const windows = app.allWindows.filter(win => win.isStandard && !win.isMinimized);
+  if (windows.length !== 1 || windows[0].isFullscreen) return false;
+  const [win] = windows;
+  const screen = screens[0].frame;
+  const frame = win.frame;
+  if (!screen || !frame) return false;
+  if (parked(frame, screen)) return true;
+  const corner = new HSRect(screen.x + 1 - frame.w, screen.y + screen.h - 1, frame.w, frame.h);
+  return win.moveAndResize(corner, 0) && parked(win.frame, screen);
+}
+
+// Recover even after a crash, when there is no saved window reference.
+function recoverRex() {
+  const app = hs.application.matchingBundleID(apps.t);
+  for (const win of app?.allWindows ?? []) {
+    if (!win.isStandard || win.isMinimized) continue;
+    const screen = win.screen?.frame;
+    if (screen && parked(win.frame, screen)) place(win, screen);
+  }
+}
+recoverRex();
+hs.onShutdown = recoverRex;
+
 function hideOthers(ids) {
   for (const app of hs.application.runningApplications()) {
     if (app.kind === "standard" && app.bundleID && !ids.includes(app.bundleID) && !app.isHidden) {
+      if (app.bundleID === apps.t && parkRex(app)) continue;
       app.hide();
     }
   }
@@ -120,7 +154,7 @@ function arrange(ids, split) {
 
 // nix-darwin remaps Right Option to F19. Hold it to enter the Hyper layer.
 const hyper = hs.hotkey.createModal();
-hyper.bind([], "h", () => openTimewarrior());
+hyper.bind([], "w", () => openTimewarrior());
 for (const [key, id] of Object.entries(apps)) {
   hyper.bind([], key, () => arrange([id]));
 }
@@ -147,7 +181,7 @@ async function openTimewarrior(view) {
   try {
     // Toggling Quick Terminal while Rex is hidden also raises its main window.
     const rex = hs.application.matchingBundleID(apps.t);
-    // Menu items select a report, whereas Hyper-H always toggles.
+    // Menu items select a report, whereas Hyper-W always toggles.
     const visible = view && rex && !rex.isHidden && rex.allWindows.some(win =>
       win.isVisible && !win.isStandard && win.title?.endsWith(" - quick-terminal"));
     if (rex?.isHidden) rex.unhide();
