@@ -71,7 +71,9 @@ local function check_picker_colors()
 	local long = ("界"):rep(50) .. "target"
 	local items = { { bufnr = source, lnum = 3, text = "3\0" .. long } }
 	lines(buf, items, { "t", "g", "t" })
+	assert(api.nvim_get_namespaces().MiniPickRanges, "MiniPick match namespace changed")
 	assert(displayed() == "3│…" .. ("界"):rep(12) .. "target")
+	assert(vim.wo[win].conceallevel == 2 and vim.wo[win].concealcursor == "nvic")
 	assert(api.nvim_buf_get_lines(buf, 0, 1, false)[1] == "3│" .. long)
 	lines(buf, items, { "界" })
 	assert(displayed() == "3│" .. long)
@@ -124,6 +126,13 @@ local function check_picker_colors()
 		end
 	end
 	assert(api.nvim_buf_get_lines(buf, 0, 1, false)[1]:find("+ local x = 2", 1, true))
+	local get_items = MiniPick.get_picker_items
+	MiniPick.get_picker_items = function() return { item } end
+	local match = render.hunk_match()
+	local strings = { item.text }
+	assert(vim.deep_equal(match(strings, { 1 }, { "x", "2" }), { 1 }))
+	assert(#match(strings, { 1 }, { "x", "1" }) == 0)
+	MiniPick.get_picker_items = get_items
 	render.hunks(buf, { { path = item.path, text = item.text, hunk = { "@@ -1 +0,0 @@", "-  return x" } } }, {})
 	assert(api.nvim_buf_get_lines(buf, 0, 1, false)[1]:find("- return x", 1, true))
 	assert(has(0, "PickerDiffDelete") and has(0, "@keyword.return.lua"))
@@ -156,6 +165,10 @@ local function check_picker_colors()
 	for i = 2, 81 do item.hunk[i] = "+" .. ("x+1;"):rep(30) end
 	render.preview(buf, item)
 	assert(#api.nvim_buf_get_extmarks(buf, ns, 0, -1, {}) == 0, "dense hunk retained partial syntax")
+	for i = 2, 501 do item.hunk[i] = "+int x;" end
+	render.preview(buf, item)
+	assert(api.nvim_buf_line_count(buf) == 501 and not has(1, "PickerDiffAdd"))
+	assert(not vim.treesitter.highlighter.active[buf], "oversized preview retained diff highlighter")
 	api.nvim_buf_delete(buf, { force = true })
 	vim.bo.filetype = ""
 end
@@ -175,8 +188,10 @@ local function check()
 	vim.bo.filetype = "markdown"
 	assert(vim.wo.breakindent and vim.wo.breakindentopt == "list:-1")
 	assert(vim.fn.maparg("<Tab>", "i", false, true).buffer == 1)
+	assert(vim.fn.maparg("<Tab>", "i", false, true).callback() == "<cmd>AutolistTab<cr>")
 	vim.bo.filetype = "text"
 	assert(vim.bo.indentexpr == "" and vim.fn.maparg("<Tab>", "i", false, true).buffer == 0)
+	assert(vim.fn.maparg("<Tab>", "i", false, true).callback() == "<Tab>")
 	assert(vim.wo.breakindent and vim.wo.breakindentopt ~= "list:-1")
 	assert(vim.wait(1500, function()
 		return MiniSurround ~= nil and MiniFiles ~= nil
@@ -211,6 +226,12 @@ local function check()
 	local resolved = context.inject("@buffer @cursor @unknown", api.nvim_get_current_win())
 	local ref = "@" .. vim.fn.fnamemodify(api.nvim_buf_get_name(0), ":.")
 	assert(resolved == ref .. " " .. ref .. "#L1 @unknown")
+	assert(context.prefix("(@cur") == "@cur" and not context.prefix("git@buf"))
+	assert(context.inject("git@buffer.example (@buffer)", api.nvim_get_current_win()) == "git@buffer.example (" .. ref .. ")")
+	local notify = vim.notify
+	vim.notify = function() end
+	assert(not context.inject("@buffer", api.nvim_get_current_win(), api.nvim_get_current_buf() + 1))
+	vim.notify = notify
 	assert(vim.fn.exists(":TypstPreviewToggle") == 2 and not package.loaded["nvim-ts-autotag"])
 	local typst = api.nvim_get_current_buf()
 	vim.cmd.Preamble()
@@ -254,16 +275,20 @@ local function check()
 	assert(vim.trim(api.nvim_get_current_line()) == "($$,),")
 	vim.bo.filetype = "text"
 	assert(vim.fn.exists(":MyTable") == 0 and vim.fn.maparg("$", "i") == "")
-	-- Different events and patterns should still load the optional plugin only once.
+	-- Only HTML triggers autotag, once across both new and existing files.
 	local packadd, loads = vim.cmd.packadd, 0
 	vim.cmd.packadd = function(name)
 		if name == "nvim-ts-autotag" then loads = loads + 1 end
 		return packadd(name)
 	end
+	for _, ext in ipairs({ ".jsx", ".tsx", ".vue", ".svelte" }) do
+		vim.cmd.edit(vim.fn.tempname() .. ext)
+		assert(loads == 0, "unexpected autotag load for " .. ext)
+	end
 	vim.cmd.edit(vim.fn.tempname() .. ".html")
-	local vue = vim.fn.tempname() .. ".vue"
-	vim.fn.writefile({}, vue)
-	vim.cmd.edit(vue)
+	local html = vim.fn.tempname() .. ".html"
+	vim.fn.writefile({}, html)
+	vim.cmd.edit(html)
 	vim.cmd.packadd = packadd
 	assert(package.loaded["nvim-ts-autotag"] and loads == 1, "expected exactly one autotag load")
 	local target = api.nvim_get_current_win()

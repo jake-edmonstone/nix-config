@@ -27,13 +27,16 @@ vim.api.nvim_create_autocmd("LspAttach", {
   end,
 })
 
-vim.keymap.set("i", "<Tab>", function()
-  if vim.fn.pumvisible() == 0 then
-    return "<Tab>"
+local function tab(fallback)
+  return function()
+    if vim.fn.pumvisible() == 0 then return fallback end
+    return vim.fn.complete_info({ "selected" }).selected == -1 and "<C-n><C-y>" or "<C-y>"
   end
-  return vim.fn.complete_info({ "selected" }).selected == -1 and "<C-n><C-y>" or "<C-y>"
-end, { expr = true, desc = "Accept completion" })
+end
+vim.keymap.set("i", "<Tab>", tab("<Tab>"), { expr = true, desc = "Accept completion" })
 
 local map = require("mini.keymap").map_multistep
 map({ "i", "s" }, "<C-l>", { "vimsnippet_next" }, { desc = "Next snippet placeholder" })
 map({ "i", "s" }, "<C-h>", { "vimsnippet_prev" }, { desc = "Previous snippet placeholder" })
+
+return { tab = tab }

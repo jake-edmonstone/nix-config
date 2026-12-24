@@ -13,9 +13,6 @@ end
 map("n", "o", "o<cmd>AutolistNewBullet<cr>", "Continue list below")
 map("n", "O", "O<cmd>AutolistNewBulletBefore<cr>", "Continue list above")
 map("n", "<CR>", "<cmd>AutolistToggleCheckbox<cr><CR>", "Toggle checkbox")
-map("i", "<Tab>", function()
-  if vim.fn.pumvisible() == 0 then return "<cmd>AutolistTab<cr>" end
-  return vim.fn.complete_info({ "selected" }).selected == -1 and "<C-n><C-y>" or "<C-y>"
-end, "Accept completion or indent list item")
+map("i", "<Tab>", require("config.completion").tab("<cmd>AutolistTab<cr>"), "Accept completion or indent list item")
 map("i", "<S-Tab>", "<cmd>AutolistShiftTab<cr>", "Dedent list item")
 map("i", "<CR>", "<CR><cmd>AutolistNewBullet<cr>", "Continue list")

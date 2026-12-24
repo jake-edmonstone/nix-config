@@ -69,7 +69,7 @@ end)
 safely("event:FileType~typst", function()
   vim.cmd.packadd("typst-preview.nvim")
   require("typst-preview").setup({
-    open_cmd = "open -b net.imput.helium %s",
+    open_cmd = "/usr/bin/open -b net.imput.helium %s",
     dependencies_bin = { tinymist = "tinymist", websocat = "websocat" },
   })
 end)

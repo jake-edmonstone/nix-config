@@ -52,16 +52,30 @@ table.sort(M.names, function(a, b) return #a > #b end)
 
 M.pattern = "@[%w_]+"
 
+local function boundary(text, pos)
+  return pos == 1 or not text:sub(pos - 1, pos - 1):match("[%w_]")
+end
+
+function M.prefix(text)
+  local pos, prefix = text:match("()(@[%w_]*)$")
+  if pos and boundary(text, pos) then return prefix end
+end
+
 --- Replace original tokens only, leaving inserted context untouched.
-function M.inject(prompt, source_win)
+function M.inject(prompt, source_win, source_buf)
   if not api.nvim_win_is_valid(source_win) then
     vim.notify("Prompt source window no longer exists", vim.log.levels.WARN)
+    return
+  end
+  if source_buf and api.nvim_win_get_buf(source_win) ~= source_buf then
+    vim.notify("Prompt source window changed buffers", vim.log.levels.WARN)
     return
   end
   api.nvim_set_current_win(source_win)
   local path = buf_path()
   local failed, values = {}, {}
-  local result = prompt:gsub(M.pattern, function(key)
+  local result = prompt:gsub("()(" .. M.pattern .. ")", function(pos, key)
+    if not boundary(prompt, pos) then return end
     local resolve = contexts[key]
     if not resolve then return end
     if not values[key] then

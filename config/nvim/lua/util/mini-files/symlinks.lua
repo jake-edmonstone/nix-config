@@ -4,21 +4,21 @@ local ns = api.nvim_create_namespace("mini_files_symlinks")
 local latest = setmetatable({}, { __mode = "v" })
 
 local function draw(buf, parent, links)
-  local first = entries(buf)()
+  local first = entries.iter(buf)()
   if not first or vim.fs.dirname(first.path) ~= parent then return end
-  for entry, row in entries(buf) do
-    if links[entry.name] then
-      local line = api.nvim_buf_get_lines(buf, row - 1, row, false)[1]
-      local prefix = line:match("^/%d+/.-/()")
-      local start = prefix and line:find(entry.name, prefix, true)
+  local files = require("mini.files")
+  for row, line in ipairs(api.nvim_buf_get_lines(buf, 0, -1, false)) do
+    -- get_fs_entry stats the path. Only verify candidates from the directory scan.
+    local _, offset = entries.offsets(line)
+    local name = offset and line:sub(offset + 1)
+    local entry = links[name] and files.get_fs_entry(buf, row)
+    if entry and entry.name == name then
       api.nvim_buf_set_extmark(buf, ns, row - 1, 0, {
         sign_text = "↩", sign_hl_group = "MiniDiffSignDelete", priority = 1,
       })
-      if start then
-        api.nvim_buf_set_extmark(buf, ns, row - 1, start - 1, {
-          end_col = start - 1 + #entry.name, hl_group = "MiniDiffSignDelete",
-        })
-      end
+      api.nvim_buf_set_extmark(buf, ns, row - 1, offset, {
+        end_col = #line, hl_group = "MiniDiffSignDelete",
+      })
     end
   end
 end
@@ -30,7 +30,7 @@ local function mark(args)
   -- The result table doubles as the request identity for stale callbacks.
   latest[buf] = links
   api.nvim_buf_clear_namespace(buf, ns, 0, -1)
-  local first = entries(buf)()
+  local first = entries.iter(buf)()
   if not first then return end
   local parent = vim.fs.dirname(first.path)
   uv.fs_scandir(parent, function(err, req)

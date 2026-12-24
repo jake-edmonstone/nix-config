@@ -88,6 +88,21 @@ local ok, err = xpcall(function()
   dofile(util .. "mini-files/git.lua").setup()
   dofile(util .. "mini-files/symlinks.lua").setup()
 
+  local offsets = require("util.mini-files.entries").offsets
+  equal({ offsets("/123/↩ /file") }, { 5, #"/123/↩ /" })
+  equal({ offsets("pending") }, {})
+  local items = require("util.git_status").check_items(fixture, table.concat({
+    "a:1: leftover conflict marker",
+    "+b:2: new blank line at EOF.",
+    "+c:3: name:4: trailing whitespace.",
+    "+fake:5: not a diagnostic",
+  }, "\n"))
+  equal(items, {
+    { filename = fixture .. "/a", lnum = 1, text = "leftover conflict marker" },
+    { filename = fixture .. "/+b", lnum = 2, text = "new blank line at EOF." },
+    { filename = fixture .. "/+c:3: name", lnum = 4, text = "trailing whitespace." },
+  })
+
   vim.fn.mkdir(fixture, "p")
   git("init", "--quiet")
   local cases = {
@@ -105,14 +120,11 @@ local ok, err = xpcall(function()
     { "T ", "staged-type.txt", "Staged", "Staged", "Staged" },
     { "??", "untracked.txt", "Normal", "Unstaged", "Unstaged" },
     { "!!", "ignored.txt", "Ignored", "Ignored", "Ignored" },
-    { "DD", "conflict-dd.txt", "Mixed", "Staged", "Unstaged" },
-    { "AU", "conflict-au.txt", "Mixed", "Staged", "Unstaged" },
-    { "UD", "conflict-ud.txt", "Normal", "Staged", "Unstaged" },
-    { "UA", "conflict-ua.txt", "Normal", "Staged", "Unstaged" },
-    { "DU", "conflict-du.txt", "Mixed", "Staged", "Unstaged" },
-    { "AA", "conflict-aa.txt", "Mixed", "Staged", "Unstaged" },
-    { "UU", "conflict-uu.txt", "Normal", "Staged", "Unstaged" },
   }
+  local conflicts = { "DD", "AU", "UD", "UA", "DU", "AA", "UU" }
+  for _, code in ipairs(conflicts) do
+    table.insert(cases, { code, "conflict-" .. code:lower() .. ".txt", "Unstaged", "Unstaged", "Unstaged" })
+  end
   local records = {}
   for _, case in ipairs(cases) do
     vim.fn.writefile({ "fixture" }, fixture .. "/" .. case[2])
@@ -305,6 +317,12 @@ local ok, err = xpcall(function()
     refresh(buffer, output .. descendants)
     equal(decorations(buffer, "folder").name.hl_group, "MiniFilesGitMixed")
   end
+  for _, code in ipairs(conflicts) do
+    refresh(buffer, output .. "M  folder/a\0" .. code .. " folder/b\0")
+    local folder = decorations(buffer, "folder")
+    equal(folder.name.hl_group, "MiniFilesGitUnstaged")
+    equal(folder.status.virt_text[1][1] .. folder.status.virt_text[2][1], code)
+  end
   refresh(buffer, output .. "M  folder/a\0!! folder/ignored\0")
   equal(decorations(buffer, "folder").name.hl_group, "MiniFilesGitStaged")
   refresh(buffer, output .. "M  folder/a\0 D folder\0")
@@ -334,6 +352,11 @@ local ok, err = xpcall(function()
   respond(requests[#requests], "?? new-folder/\0")
   equal(decorations(nested, "child.txt").status.virt_text[1], { "?", "MiniFilesGitUnstaged" })
   equal(decorations(nested, "child.txt").name.hl_group, "MiniFilesGitNormal")
+  event("MiniFilesExplorerClose", nested)
+  event("MiniFilesBufferUpdate", nested)
+  respond(requests[#requests], "?? new-folder/\0!! new-folder/nested/\0")
+  equal(decorations(nested, "child.txt").name.hl_group, "MiniFilesGitIgnored")
+  equal(decorations(nested, "child.txt").status.virt_text[1], { "!", "MiniFilesGitIgnored" })
   MiniFiles.close()
 
   rawset(vim, "system", originalSystem)

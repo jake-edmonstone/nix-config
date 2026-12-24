@@ -1,7 +1,7 @@
 local safely = require("mini.misc").safely
 local highlighted = {}
 
-safely("event:BufReadPre,BufNewFile~*.html,*.tsx,*.jsx,*.vue,*.svelte", function()
+safely("event:BufReadPre,BufNewFile~*.html", function()
   vim.cmd.packadd("nvim-ts-autotag")
   require("nvim-ts-autotag").setup()
 end)

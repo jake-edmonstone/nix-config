@@ -127,9 +127,10 @@ local function reveal(buf, win, width, lines, starts)
   end
   for i, match in pairs(matches) do
     local line, start = lines[i], starts[i]
-    if match.last and vim.fn.strdisplaywidth(line:sub(1, match.last)) > width then
-      local room = width - vim.fn.strdisplaywidth(line:sub(1, start)) - 1
-      local span = vim.fn.strdisplaywidth(line:sub(match.first + 1, match.last))
+    -- MiniPick already expanded tabs, so widths don't depend on the starting column.
+    if match.last and api.nvim_strwidth(line:sub(1, match.last)) > width then
+      local room = width - api.nvim_strwidth(line:sub(1, start)) - 1
+      local span = api.nvim_strwidth(line:sub(match.first + 1, match.last))
       -- Keep a little context, allowing two cells per character. Never split UTF-8.
       local context = math.max(0, math.min(12, math.floor((room - span) / 2)))
       local first = vim.str_utfindex(line, "utf-32", match.first)
@@ -182,6 +183,22 @@ local function hunk_label(item)
     if sign == "-" and not removed then removed = code end
   end
   return removed and (label .. "- " .. removed) or item.text
+end
+
+-- MiniExtra indexes the hunk header, but our rows display the changed code.
+-- MiniPick supplies separate string arrays for normal and case-folded searches.
+function M.hunk_match()
+  local cache = setmetatable({}, { __mode = "k" })
+  return function(strings, inds, query)
+    if not cache[strings] then
+      local fold = vim.o.ignorecase and (not vim.o.smartcase or not table.concat(query):find("%u"))
+      cache[strings] = vim.tbl_map(function(item)
+        local text = hunk_label(item)
+        return fold and vim.fn.tolower(text) or text
+      end, MiniPick.get_picker_items())
+    end
+    return MiniPick.default_match(cache[strings], inds, query)
+  end
 end
 
 local function diff_background(buf, row, col, sign)
@@ -238,15 +255,19 @@ function M.preview(buf, item)
   api.nvim_buf_clear_namespace(buf, labels, 0, -1)
   api.nvim_buf_clear_namespace(buf, ns, 0, -1)
   api.nvim_buf_set_lines(buf, 0, -1, false, vim.list_extend(vim.deepcopy(item.header), item.hunk))
+  local bytes = 0
+  for _, line in ipairs(item.hunk) do
+    bytes = bytes + #line
+    if #item.hunk > 500 or #line > 2000 or bytes > max_bytes then
+      ts.stop(buf)
+      return
+    end
+  end
   ts.start(buf, "diff")
-  local bytes, longest = 0, 0
   for i, line in ipairs(item.hunk) do
     local sign = line:sub(1, 1)
     if sign == "+" or sign == "-" then diff_background(buf, #item.header + i - 1, 0, sign) end
-    bytes = bytes + #line
-    longest = math.max(longest, #line)
   end
-  if #item.hunk > 500 or longest > 2000 or bytes > max_bytes then return end
   local ok, complete = pcall(highlight_hunk, buf, item)
   if not ok or not complete then api.nvim_buf_clear_namespace(buf, ns, 0, -1) end
 end

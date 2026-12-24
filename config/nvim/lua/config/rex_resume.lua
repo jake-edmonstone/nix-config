@@ -34,11 +34,7 @@ local function report(pid, time, fields)
   end
 end
 
-local function save()
-  local pid = owner()
-  if leaving or not pid or vim.fn.mode():find("^[cr]") or vim.fn.getcmdwintype() ~= "" then
-    return
-  end
+local function write_snapshot(pid)
   vim.fn.mkdir(dir, "p", 448) -- 0700
   local info = uv.fs_lstat(dir)
   if not info or info.type ~= "directory" or info.uid ~= uv.getuid() or bit.band(info.mode, 63) ~= 0 then
@@ -70,6 +66,33 @@ local function save()
   end
 end
 
+local generation = 0
+local save
+
+local function defer_save()
+  if leaving then return end
+  generation = generation + 1
+  local pending = generation
+  timer = timer or uv.new_timer()
+  timer:start(1000, 0, vim.schedule_wrap(function()
+    -- Stopping a timer cannot cancel a callback already on the main loop.
+    if pending == generation then save() end
+  end))
+end
+
+save = function()
+  if leaving then return end
+  generation = generation + 1
+  if timer then timer:stop() end
+  local pid = owner()
+  if not pid then return end
+  if vim.fn.mode():find("^[cr]") or vim.fn.getcmdwintype() ~= "" then
+    defer_save()
+    return
+  end
+  write_snapshot(pid)
+end
+
 api.nvim_create_autocmd("VimEnter", {
   group = group,
   once = true,
@@ -88,8 +111,7 @@ api.nvim_create_autocmd({ "BufWinEnter", "BufDelete", "WinNew", "WinClosed", "Wi
     if vim.v.vim_did_enter == 0 or leaving then
       return
     end
-    timer = timer or uv.new_timer()
-    timer:start(1000, 0, vim.schedule_wrap(save))
+    defer_save()
   end,
 })
 api.nvim_create_autocmd({ "FocusLost", "VimSuspend" }, { group = group, callback = save })

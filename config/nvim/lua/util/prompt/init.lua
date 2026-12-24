@@ -3,7 +3,7 @@ local api = vim.api
 local context = require("util.prompt.context")
 
 
-local placeholder_pattern = [[\C\%(]] .. table.concat(context.names, [[\|]]) .. [[\)[0-9A-Za-z_]\@!]]
+local placeholder_pattern = [[\C[0-9A-Za-z_]\@<!\%(]] .. table.concat(context.names, [[\|]]) .. [[\)[0-9A-Za-z_]\@!]]
 
 local palette = vim.g.theme
 api.nvim_set_hl(0, "PromptFloat", { bg = palette.background })
@@ -15,6 +15,7 @@ api.nvim_set_hl(0, "PromptFloatPlaceholder", { fg = palette.purple, bold = true 
 ---@param default? string Text to prefill
 function M.ask(default)
   local source_win = api.nvim_get_current_win()
+  local source_buf = api.nvim_get_current_buf()
 
   local cursor = vim.fn.screenpos(source_win, vim.fn.line("."), vim.fn.col(".")).row
   local top, bottom = cursor, cursor
@@ -73,7 +74,7 @@ function M.ask(default)
     buffer = buf,
     callback = function()
       if completed_tick == api.nvim_buf_get_changedtick(buf) then return end
-      local prefix = api.nvim_get_current_line():sub(1, vim.fn.col(".") - 1):match("@[%w_]*$")
+      local prefix = context.prefix(api.nvim_get_current_line():sub(1, vim.fn.col(".") - 1))
       if not prefix then return end
       local items = vim.tbl_filter(function(name) return vim.startswith(name, prefix) end, context.names)
       if #items > 0 then vim.fn.complete(vim.fn.col(".") - #prefix, items) end
@@ -132,7 +133,7 @@ function M.ask(default)
     local text = table.concat(lines, "\n")
     close()
     if not text:find("%S") then return end
-    local result = context.inject(text, source_win)
+    local result = context.inject(text, source_win, source_buf)
     if not result then return end
     vim.fn.setreg("+", result)
     vim.notify("Prompt copied to clipboard", vim.log.levels.INFO)

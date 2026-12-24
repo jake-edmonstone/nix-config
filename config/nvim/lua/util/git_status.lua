@@ -1,23 +1,40 @@
 local M = {}
 
+local conflicts = { DD = true, AU = true, UD = true, UA = true, DU = true, AA = true, UU = true }
+
+function M.is_conflict(code)
+  return conflicts[code] == true
+end
+
+function M.check_items(cwd, output)
+  local items, excerpt = {}, false
+  for line in output:gmatch("[^\n]+") do
+    -- Only whitespace diagnostics print a '+' source line.
+    if not (excerpt and line:sub(1, 1) == "+") then
+      local file, lnum, message = line:match("^(.+):(%d+): (.+)$")
+      if file then
+        items[#items + 1] = { filename = vim.fs.joinpath(cwd, file), lnum = tonumber(lnum), text = message }
+        excerpt = message ~= "new blank line at EOF." and message ~= "leftover conflict marker"
+      else
+        excerpt = false
+      end
+    else
+      excerpt = false
+    end
+  end
+  return items
+end
+
 function M.check()
   local cwd = vim.fn.getcwd()
-  vim.system({ "git", "diff", "--check", "--relative" }, { cwd = cwd, text = true }, vim.schedule_wrap(function(result)
+  local opts = { cwd = cwd, text = true, env = { LC_ALL = "C" } }
+  vim.system({ "git", "diff", "--check", "--relative", "--no-color" }, opts, vim.schedule_wrap(function(result)
     -- Git exits with 2 for check findings. A filename can also start with +.
     if result.code ~= 0 and result.code ~= 2 then
       return vim.notify(vim.trim(result.stderr or "Git diff failed"), vim.log.levels.ERROR)
     end
     if result.code == 0 then return vim.notify("No issues in unstaged diff") end
-    local items, excerpt = {}, false
-    for line in result.stdout:gmatch("[^\n]+") do
-      local file, lnum, message = line:match("^(.-):(%d+): (.+)$")
-      if excerpt and vim.startswith(line, "+") then
-        excerpt = false
-      elseif file then
-        excerpt = true
-        items[#items + 1] = { filename = vim.fs.joinpath(cwd, file), lnum = tonumber(lnum), text = message }
-      end
-    end
+    local items = M.check_items(cwd, result.stdout)
     if #items == 0 then return vim.notify(result.stdout, vim.log.levels.WARN) end
     vim.fn.setqflist({}, " ", { title = "Git diff --check", items = items })
     vim.cmd.copen()
@@ -57,7 +74,8 @@ function M.pick()
         MiniPick.default_show(buf, items, query)
         vim.api.nvim_buf_clear_namespace(buf, ns, 0, -1)
         for i, item in ipairs(items) do
-          local staged = item.text:sub(1, 2):match("^[^ ?U]") ~= nil
+          local code = item.text:sub(1, 2)
+          local staged = not M.is_conflict(code) and code:match("^[^ ?]") ~= nil
           vim.api.nvim_buf_set_extmark(buf, ns, i - 1, 0, {
             end_col = 1, hl_group = staged and "MiniFilesGitStaged" or "MiniFilesGitUnstaged",
           })

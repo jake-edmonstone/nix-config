@@ -2,6 +2,7 @@
 
 local api = vim.api
 local entries = require("util.mini-files.entries")
+local git = require("util.git_status")
 local ns = api.nvim_create_namespace("mini_files_git")
 local function set_highlights()
   local palette = vim.g.theme
@@ -17,11 +18,13 @@ local pending_fetches = {}
 local cache_timeout = 10
 
 local function staging(status)
+  if git.is_conflict(status) then return false, true end
   local index = status:sub(1, 1)
-  return index ~= " " and index ~= "U" and index ~= "?", status:sub(2, 2) ~= " "
+  return index ~= " " and index ~= "?", status:sub(2, 2) ~= " "
 end
 
 local function filename_highlight(status, directory_state)
+  if git.is_conflict(status) then return "MiniFilesGitUnstaged" end
   if status == "!!" then
     return "MiniFilesGitIgnored"
   end
@@ -36,14 +39,10 @@ local function filename_highlight(status, directory_state)
 end
 
 local status_priority = {
-  ["UU"] = 6,
-  ["UA"] = 6,
-  ["U "] = 6,
   ["MM"] = 5,
   ["M "] = 5,
   [" M"] = 5,
   ["A "] = 4,
-  ["AA"] = 4,
   ["AM"] = 4,
   ["AD"] = 4,
   ["R "] = 3,
@@ -53,6 +52,10 @@ local status_priority = {
   [" D"] = 1,
   ["D "] = 1,
 }
+
+local function priority(code)
+  return git.is_conflict(code) and 6 or status_priority[code] or 0
+end
 
 local function fetch_git_status(cwd, callback)
   local ok = pcall(
@@ -68,12 +71,12 @@ end
 
 local function parse_git_status(content)
   local map = {}
-  for code, file in require("util.git_status").entries(content) do
+  for code, file in git.entries(content) do
     local path = file:gsub("/$", "")
     -- A file-to-directory change can produce both a direct record and descendants.
     local entry = map[path] or {}
     entry.code = code
-    if code == "??" and file:sub(-1) == "/" then entry.untracked = true end
+    if (code == "??" or code == "!!") and file:sub(-1) == "/" then entry.inherited = code end
     map[path] = entry
     if code ~= "!!" then
       local staged, unstaged = staging(code)
@@ -82,7 +85,7 @@ local function parse_git_status(content)
         local state = map[dir] or { code = code }
         state.staged = state.staged or staged
         state.unstaged = state.unstaged or unstaged
-        if (status_priority[code] or 0) > (status_priority[state.code] or 0) then state.code = code end
+        if priority(code) > priority(state.code) then state.code = code end
         map[dir] = state
       end
     end
@@ -92,7 +95,7 @@ end
 
 -- The first entry may itself be a nested checkout.
 local function buffer_root(buf_id)
-  local entry = entries(buf_id)()
+  local entry = entries.iter(buf_id)()
   return entry and vim.fs.root(vim.fs.dirname(entry.path), ".git")
 end
 
@@ -115,7 +118,7 @@ local function update_mini_with_git(buf_id, cwd, git_status)
     local escaped_cwd = vim.pesc(vim.fs.normalize(cwd))
     local lines = api.nvim_buf_get_lines(buf_id, 0, -1, false)
     local rows, has_status = {}, false
-    for entry, i in entries(buf_id) do
+    for entry, i in entries.iter(buf_id) do
       local line = lines[i]
       local relative_path = entry.path:gsub("^" .. escaped_cwd .. "/", "")
       local state = git_status[relative_path]
@@ -123,14 +126,10 @@ local function update_mini_with_git(buf_id, cwd, git_status)
       if not status then
         for pos in relative_path:gmatch("()/") do
           local parent = git_status[relative_path:sub(1, pos - 1)]
-          if parent and parent.untracked then
-            status = "??"
-            break
-          end
+          if parent and parent.inherited then status = parent.inherited end
         end
       end
-      local _, prefix_start = line:find("^/%d+/")
-      local _, name_start = line:find("^/%d+/.-/")
+      local prefix_start, name_start = entries.offsets(line)
       if prefix_start and name_start then
         has_status = has_status or status ~= nil
         rows[#rows + 1] = {
@@ -154,7 +153,7 @@ local function update_mini_with_git(buf_id, cwd, git_status)
       local first, second = code:sub(1, 1), code:sub(2, 2)
       local first_highlight = first == " " and name_highlight or "MiniFilesGitStaged"
       local second_highlight = second == " " and name_highlight or "MiniFilesGitUnstaged"
-      if status == "??" then
+      if status == "??" or git.is_conflict(status) then
         first_highlight = "MiniFilesGitUnstaged"
       elseif status == "!!" then
         first_highlight, second_highlight = "MiniFilesGitIgnored", "MiniFilesGitIgnored"
