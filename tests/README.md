@@ -57,8 +57,11 @@ Run from the repo with the installed Nix wrappers, Python 3 and Git. The default
 editor embeds its Lua configuration. Build changes with `nix build .#nvim`
 and use `./result/bin/nvim` for the Lua checks before switching.
 
-The Darwin build verifies that every discovered query replays the same analysis
-fields as stock Tree-sitter. `nix build --no-link .#checks.aarch64-darwin.neovim`
+The Darwin build checks replayed analysis fields, compares rooted and non-local
+patterns and guaranteed steps at every byte against the stock library, and
+requires a cache hit for each discovered query inside the packaged editor.
+The hit counter is thread-local and does not log or collect query text.
+`nix build --no-link .#checks.aarch64-darwin.neovim`
 also compares C++ and Typst capture ranges and indentation with stock and tests
 the fallback by changing the query text. To benchmark after switching, build
 `nix build --no-link --print-out-paths .#nvim-unoptimized` and pass its
@@ -119,6 +122,31 @@ Compare medians across repeated runs on the same machine and power mode.
 Quick runs are smoke tests, not reliable tail estimates. JSON includes raw
 samples, skips, errors and editor versions. A dash means no observation,
 not zero. Inspect skips before comparing. The before column uses only prior nvim data.
+
+### Interactive startup in Rex
+
+Run with a local Rex server already running, Python 3.11+, Git and macOS
+`trash`. This opt-in benchmark is not part of the Nix checks. It creates a
+temporary session, relays terminal traffic through Rex, and closes the session
+and trashes its isolated fixture and XDG directories on completion or failure.
+
+```sh
+python -B tests/bench_nvim_rex.py --runs 10 --output /tmp/rex-before.json
+python -B tests/bench_nvim_rex.py --binary ./result/bin/nvim --compare /tmp/rex-before.json
+python -B tests/bench_nvim_rex.py --files main.typ --delays 0 10 20 100
+```
+
+Each file/delay combination gets one discarded warmup. Rows show median/p95
+milliseconds for `empty`, `main.typ` and `main.cpp` at 0 and 100 ms by default.
+The probe expects this config's NORMAL and INSERT labels and synchronized draws.
+
+- `frame`: launch to Rex acknowledging the first completed NORMAL redraw, not physical display time.
+- `insert`: launch to InsertCharPre for the Z in the injected `iZ`, including the requested delay.
+- `input`: actual send to InsertCharPre, excluding the delay.
+- `feedback`: actual send to observing INSERT in the terminal output.
+
+Use the same files, delays and machine load for comparisons. This measures
+editor startup in an existing terminal, not tab creation or shell startup.
 
 ### Focused profiling
 
