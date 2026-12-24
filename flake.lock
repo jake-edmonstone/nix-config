@@ -42,11 +42,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797553350,
-        "narHash": "sha256-zse2D+kbeIkct/HmN3JmO23p+xRlrJycw3l4lcgrayQ=",
+        "lastModified": 1798133119,
+        "narHash": "sha256-ftoQ8Hga///080/uDdj8IYuLx0vCXaBXkVYwpVJSYFc=",
         "owner": "sadjow",
         "repo": "codex-cli-nix",
-        "rev": "dbc8583e9c36485ce9ffed56653649f141db68d3",
+        "rev": "6f8c597fd81e3cc2a53e15e8376b8ecc6f41b367",
         "type": "github"
       },
       "original": {
