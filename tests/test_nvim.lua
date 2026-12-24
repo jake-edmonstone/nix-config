@@ -58,6 +58,27 @@ local function check_picker_colors()
 	assert(has(0, "Number", "12") and has(0, "@keyword.lua", "local") and has(0, "MiniPickMatchRanges", "π"))
 	assert(vim.fn.bufnr(path) == -1)
 
+	local win = api.nvim_open_win(buf, false, {
+		relative = "editor", row = 0, col = 0, width = 40, height = 2, style = "minimal",
+	})
+	local function displayed()
+		local line = api.nvim_buf_get_lines(buf, 0, 1, false)[1]
+		for _, m in ipairs(api.nvim_buf_get_extmarks(buf, -1, 0, -1, { details = true })) do
+			if m[4].conceal then return line:sub(1, m[3]) .. m[4].conceal .. line:sub(m[4].end_col + 1) end
+		end
+		return line
+	end
+	local long = ("界"):rep(50) .. "target"
+	local items = { { bufnr = source, lnum = 3, text = "3\0" .. long } }
+	lines(buf, items, { "t", "g", "t" })
+	assert(displayed() == "3│…" .. ("界"):rep(12) .. "target")
+	assert(api.nvim_buf_get_lines(buf, 0, 1, false)[1] == "3│" .. long)
+	lines(buf, items, { "界" })
+	assert(displayed() == "3│" .. long)
+	grep(buf, { entry("a.lua", long) }, { "t", "g", "t" })
+	assert(displayed():find("a.lua│1│1│…", 1, true) and vim.fn.strdisplaywidth(displayed()) < 40)
+	api.nvim_win_close(win, true)
+
 	local parse = vim.treesitter.get_string_parser
 	local calls = 0
 	vim.treesitter.get_string_parser = function(...)
