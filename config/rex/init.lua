@@ -26,3 +26,5 @@ rex.action({
 })
 
 rex.bind("cmd+l", "last_session")
+
+rex.plugin({ name = "local.timewarrior", module = "tracker" })
