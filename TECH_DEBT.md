@@ -276,7 +276,25 @@ over other apps on its own. Detaching a tab previously moved the wrong tab.
 **Ongoing:** At each tech debt review and Rex Server upgrade, check the
 latest upstream changelog and [API reference](https://www.superlogical.com/rex/docs/reference/api)
 for breaking changes, deprecations and new helpers. Last tested:
-`1.1.0-preview.3` on 2026-12-23.
+`1.1.0-preview.4` on 2026-12-24.
+
+- Keep manual key dispatch and the inline task field for now. On preview.4,
+  method `keys` intercepted a typed `2` in our `rex.tui.field` and switched
+  reports. Tested together, native `keys` and `self:input` worked: `2` switched
+  reports outside the prompt, Enter submitted `2x` literally, and Escape
+  cancelled. However, `self:input` joined pasted lines without spaces and
+  blocked an external report call
+  past Hammerspoon's five-second timeout. Retest whether a menu selection
+  can cancel a draft immediately and a multiline paste preserves word breaks.
+- Estimated savings are only 10–15 lines in the roughly 270-line tracker,
+  possibly fewer once mouse support is accounted for. Reconsider migration
+  if native methods simplify both keyboard and mouse handling.
+- Two runs per variant on an isolated server showed similar report-switch
+  medians (30–31 ms including CLI send and capture). No clear speed reason
+  to migrate. Drawing improvements apply without config changes.
+- `rex.exec` can now yield inside `pcall`, but nonzero exits still return
+  `ok = false` and missing executables return `nil, err`. Keep checking both;
+  use `pcall` for parsing the export.
 
 - Confirmed `on.paste`, stoppable `self:every` timers, persisted selection,
   and clickable `frame:hints` via `:at(x, y)`. Revisit `frame:list` when it
