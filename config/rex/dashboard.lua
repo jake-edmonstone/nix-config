@@ -21,6 +21,10 @@ end
 local session = assert(rex.session.view())
 assert(session.label == "quick-terminal" and #session.windows == 1, "Expected the Quick Terminal session")
 local window = session.windows[1]
+if rex.args.dismiss then
+	assert(toggle())
+	return
+end
 local flavor = "local.timewarrior.dashboard"
 local view = rex.args.view
 assert(not view or view == "day" or view == "week" or view == "month", "Unknown Timewarrior report")

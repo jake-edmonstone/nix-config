@@ -35,6 +35,9 @@ test("Rex parking, normal layouts, recovery and native hiding fallback", () => {
     screen: { all: () => screens, main: () => screen },
     timer: { absoluteTime: () => 0 },
   };
+  const requests = [];
+  hs.fs = { homeDirectory: () => "/test" };
+  hs.task = { runAsync: (_, args) => requests.push(args) };
   const ctx = { hs, HSRect, require: () => () => {} };
   require("node:vm").runInNewContext(require("node:fs").readFileSync("config/hammerspoon/init.js", "utf8"), ctx);
   assert.deepEqual(win.frame, screen.frame);
@@ -42,6 +45,13 @@ test("Rex parking, normal layouts, recovery and native hiding fallback", () => {
   away();
   away();
   assert.deepEqual(win.frame, corner);
+  assert.equal(requests.length, 0);
+  Object.assign(panel, { title: "Window 123 - quick-terminal", isVisible: true });
+  keys.b();
+  assert(requests[0].includes("dismiss=true"));
+  panel.isVisible = false;
+  keys.b();
+  assert.equal(requests.length, 1);
   keys.t();
   assert.deepEqual(win.frame, screen.frame);
   away();

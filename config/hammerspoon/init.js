@@ -105,7 +105,14 @@ function recoverRex() {
 recoverRex();
 hs.onShutdown = recoverRex;
 
+function quickTerminalVisible(rex) {
+  return rex && !rex.isHidden && rex.allWindows.some(win =>
+    win.isVisible && !win.isStandard && win.title?.endsWith(" - quick-terminal"));
+}
+
 function hideOthers(ids) {
+  // Parking only moves the standard window, not the floating panel.
+  if (quickTerminalVisible(hs.application.matchingBundleID(apps.t))) openTimewarrior(null, true);
   for (const app of hs.application.runningApplications()) {
     if (app.kind === "standard" && app.bundleID && !ids.includes(app.bundleID) && !app.isHidden) {
       if (app.bundleID === apps.t && parkRex(app)) continue;
@@ -167,7 +174,7 @@ if (!hs.hotkey.bind([], "f19", () => hyper.enter(), () => hyper.exit())) {
 
 let opening = false;
 let pendingReport;
-async function openTimewarrior(view) {
+async function openTimewarrior(view, dismiss = false) {
   if (opening) {
     if (view) pendingReport = view;
     return;
@@ -179,11 +186,11 @@ async function openTimewarrior(view) {
     ["--autostart=false", "do", ...args], { timeout: 5 });
   const show = (...args) => run("-s", "quick-terminal", script, ...(view ? ["view=" + view] : []), ...args);
   try {
+    if (dismiss) return await show("dismiss=true");
     // Toggling Quick Terminal while Rex is hidden also raises its main window.
     const rex = hs.application.matchingBundleID(apps.t);
     // Menu items select a report, whereas Hyper-W always toggles.
-    const visible = view && rex && !rex.isHidden && rex.allWindows.some(win =>
-      win.isVisible && !win.isStandard && win.title?.endsWith(" - quick-terminal"));
+    const visible = view && quickTerminalVisible(rex);
     if (rex?.isHidden) rex.unhide();
     try {
       await show(...(visible ? ["opened=true"] : []));
