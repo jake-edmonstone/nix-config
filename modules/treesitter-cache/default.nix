@@ -13,9 +13,9 @@ pkgs.runCommand "nvim-query-cache" {
   ${editor}/bin/nvim --headless -n -i NONE '+luafile ${./discover.lua}' +qa!
   cp -R ${ts.src}/lib lib
   chmod -R u+w lib
-  flags="-std=c11 -O2 -DNDEBUG -I. -Ilib/src -Ilib/include"
+  flags="-std=c11 -O3 -fvisibility=hidden -DNDEBUG -I. -Ilib/src -Ilib/include"
   generate() {
-    $CC $flags "$@" ${./generate.c} -o gen
+    $CC $flags ${./generate.c} "$@" -o gen
     while read -r lang parser name; do
       ./gen "$parser" "tree_sitter_$lang" "$name"
     done < manifest
@@ -45,5 +45,8 @@ pkgs.runCommand "nvim-query-cache" {
   ln -s "$(dirname "$(dirname "$exe")")"/{lib,share} "$out/libexec/"
   cp ${editor}/bin/nvim $out/bin/nvim
   substituteInPlace $out/bin/nvim --replace-fail "$exe" "$out/libexec/bin/nvim"
-  $out/bin/nvim --headless -n -i NONE '+lua assert(vim.v.progpath == vim.env.out .. "/libexec/bin/nvim")' +qa!
+  generate -DCHECK_API "$old" > stock.api
+  generate -DCHECK_API "$dylib" > cached.api
+  cmp stock.api cached.api
+  $out/bin/nvim --headless -n -i NONE '+luafile ${./verify.lua}' +qa!
 ''

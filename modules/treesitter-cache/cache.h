@@ -1,5 +1,8 @@
 #include <dlfcn.h>
-// Only analysis results are cached. Parsing and validation still run normally.
+// Tree-sitter 0.27.1: replay replaces ts_query__analyze_patterns, not parsing.
+// Review its writes on upgrades: three QueryStep bits, QueryPattern.is_non_local,
+// and the sorted repeat_symbols_with_rootless_patterns array. Only queries
+// already accepted by that analysis for this exact grammar can skip validation.
 typedef struct {
   const char *path, *symbol;
   unsigned len, steps, patterns, repeats;
@@ -9,6 +12,13 @@ typedef struct {
 static const CachedAnalysis analyses[] = {
 #include "data.h"
 };
+
+// Let the packaged editor check hits without relying on timing or logging.
+static _Thread_local unsigned hits;
+__attribute__((visibility("default"))) unsigned nvim_ts_cache_hits(void) {
+  return hits;
+}
+
 static bool replay(TSQuery *q, const char *src, uint32_t n) {
   for (unsigned i = 0; i < sizeof(analyses) / sizeof(analyses[0]); i++) {
     const CachedAnalysis *r = analyses + i;
@@ -34,6 +44,7 @@ static bool replay(TSQuery *q, const char *src, uint32_t n) {
       q->patterns.contents[j].is_non_local = r->nonlocal[j] == '1';
     for (unsigned j = 0; j < r->repeats; j++)
       array_push(&q->repeat_symbols_with_rootless_patterns, r->symbols[j]);
+    hits++;
     return true;
   }
 #ifdef REQUIRE_HIT
