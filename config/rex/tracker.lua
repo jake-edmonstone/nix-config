@@ -12,6 +12,7 @@ local function timew(self, ...)
 	self.cache.error = message:match("[^\r\n]+") or "Timewarrior failed. Press r to retry."
 end
 
+-- Recompute elapsed time from the cached intervals, not a timew export per second.
 local function tick(self)
 	self.cache.summary = nil
 	self:redraw()

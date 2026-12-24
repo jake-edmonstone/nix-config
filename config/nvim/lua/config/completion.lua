@@ -1,3 +1,4 @@
+-- Keyword fallback runs while typing. Don't scan every hidden buffer of notes.
 vim.o.complete = ".,w"
 vim.o.completeopt = { "menuone", "noselect", "fuzzy" }
 vim.o.pumheight = 10

@@ -23,6 +23,7 @@ in
         };
         # core.editor is unset: modules/neovim.nix already sets
         # EDITOR=nvim, and git falls back to $EDITOR when core.editor is unset.
+        # Let repeated git status calls skip directories whose contents haven't changed.
         core.untrackedCache = true;
         pull.rebase = true;
         merge.conflictstyle = "zdiff3";

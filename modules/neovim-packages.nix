@@ -118,6 +118,7 @@ let
         source = cfg + "/${name}";
       });
       performance = {
+        # Fewer runtime paths to search; compile Lua once at build time.
         combinePlugins = {
           enable = true;
           # Snacks extends Tree-sitter queries with matching filenames.

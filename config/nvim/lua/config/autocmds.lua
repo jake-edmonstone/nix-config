@@ -15,6 +15,7 @@ vim.api.nvim_create_autocmd("FileType", {
   callback = function(ev)
     if vim.wo.spell then return end
     local win = vim.api.nvim_get_current_win()
+    -- First use loads the dictionary synchronously. Let the buffer draw first.
     vim.schedule(function()
       if not vim.api.nvim_win_is_valid(win) or vim.api.nvim_win_get_buf(win) ~= ev.buf then return end
       if vim.bo[ev.buf].filetype ~= ev.match or vim.wo[win].spell then return end

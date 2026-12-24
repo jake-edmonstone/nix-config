@@ -1,5 +1,6 @@
 plugin use gstat
 def git-info [] {
+  # Reuse one status snapshot instead of spawning Git for each prompt segment.
   let g = (gstat .)
   if $g.state == "no_state" {return ""}
   let staged = ($g.idx_added_staged + $g.idx_modified_staged + $g.idx_deleted_staged + $g.idx_renamed + $g.idx_type_changed)

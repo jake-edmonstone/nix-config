@@ -35,6 +35,7 @@ module.exports = function setupTimewarrior(openTimewarrior) {
       item.title = `${label}  ${elapsed}`;
       item.setTooltip(`${task}  ${elapsed}`);
       item.show();
+      // Wake only when the displayed minute changes, relative to the task start.
       minute = hs.timer.doAfter(60 - (ms % 60000) / 1000, tick);
     }
     minute?.stop();
@@ -46,6 +47,7 @@ module.exports = function setupTimewarrior(openTimewarrior) {
   let pending = false;
   let failures = 0;
 
+  // Coalesce filesystem events into at most one follow-up export while timew runs.
   function schedule(delay) {
     if (running) {
       pending = true;

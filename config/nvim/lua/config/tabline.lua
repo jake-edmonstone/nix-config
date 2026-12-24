@@ -53,6 +53,7 @@ function M.tabline()
 end
 vim.o.tabline = "%!v:lua.require'config.tabline'.tabline()"
 
+-- A session restore can add many buffers in one turn. Scan the list once.
 local pending = false
 local function visibility()
   pending = false

@@ -69,6 +69,8 @@ end
 local generation = 0
 local save
 
+-- A single layout change can fire several events. Write one session snapshot
+-- after the burst rather than running synchronous :mksession for each event.
 local function defer_save()
   if leaving then return end
   generation = generation + 1

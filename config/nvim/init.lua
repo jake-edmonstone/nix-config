@@ -21,6 +21,8 @@ require("config.ui")
 require("config.tabline")
 require("config.statusline")
 require("config.editor")
+-- Register the directory handler before opening arguments like ".". An empty
+-- launch can draw its first screen before loading the explorer and Git hooks.
 if vim.fn.argc(-1) > 0 then
   require("config.files")
 else

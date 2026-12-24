@@ -193,6 +193,7 @@ local function update_git_status(buf_id)
     return
   end
 
+  -- Several explorer columns can request the same Git status before it returns.
   if pending_fetches[cwd] then
     pending_fetches[cwd][buf_id] = true
     return

@@ -9,6 +9,8 @@ pkgs.runCommand "nvim-query-cache" {
   passthru.unoptimized = editor;
   meta = editor.meta // { mainProgram = "nvim"; };
 } ''
+  # Run the stock editor first so we can analyze its exact merged queries at
+  # build time instead of walking the grammar on every cold editor launch.
   export HOME="$TMPDIR" NVIM_LOG_FILE="$TMPDIR/editor.log" WORK="$PWD"
   ${editor}/bin/nvim --headless -n -i NONE '+luafile ${./discover.lua}' +qa!
   cp -R ${ts.src}/lib lib
@@ -30,6 +32,7 @@ pkgs.runCommand "nvim-query-cache" {
   cmp lib/src/data.h replayed.h
   wc -l manifest
 
+  # Relink only this editor. Other consumers of Tree-sitter keep the stock library.
   mkdir -p $out/{bin,libexec/bin}
   ln -s ${editor}/{lib,share,rplugin.vim} "$out/"
   ln -s ${editor}/bin/nixvim-print-init "$out/bin/"

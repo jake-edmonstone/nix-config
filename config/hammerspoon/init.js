@@ -24,6 +24,7 @@ let request = 0;
 function resolveTarget(id) {
   const app = hs.application.matchingBundleID(id);
   if (!app?.isRunning) return null;
+  // Avoid enumerating every window via Accessibility on each Hyper press.
   const focused = app.focusedWindow;
   if (focused?.isStandard) return { app, win: focused };
   const main = app.mainWindow;

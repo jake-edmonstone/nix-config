@@ -3,6 +3,8 @@ local api, ts = vim.api, vim.treesitter
 local ns = api.nvim_create_namespace("picker_syntax")
 local labels = api.nvim_create_namespace("picker_labels")
 local highlighted = require("config.treesitter")
+-- Parsing and placing extmarks block picker input. Bound both the amount of
+-- source text and the number of captures, since even short diffs can be dense.
 local max_bytes, max_marks = 16384, 2048
 
 local function language(path)
@@ -67,7 +69,8 @@ local function snippets(buf, langs, previous, visible)
     if not line:find("%S", code) then return end
     if langs[key] == nil then langs[key] = language(key) or false end
     local lang = langs[key]
-    -- Compiling a cold C++ highlight query stalls typing for over 100 ms.
+    -- Don't load new grammars while filtering. Uncached queries can still
+    -- trigger synchronous pattern analysis even with the Nix cache.
     if not highlighted[lang] then return end
     bytes = bytes + #line - code + 1
     if bytes > max_bytes then return end

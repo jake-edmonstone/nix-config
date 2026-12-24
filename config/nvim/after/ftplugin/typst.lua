@@ -5,6 +5,8 @@ vim.b.minicompletion_config = {
     vim.schedule(function()
       if vim.api.nvim_get_current_buf() ~= buf or vim.fn.mode() ~= "i" or vim.fn.pumvisible() == 1 then return end
       local before = vim.api.nvim_get_current_line():sub(1, vim.fn.col(".") - 1)
+      -- A digit in a formula can trigger dozens of buffer matches. For other
+      -- prefixes, keep Mini's exact fallback sequence, including both Ctrl-Gs.
       if vim.fn.matchstr(before, [[\k*$]]):match("^%d+$") then return end
       vim.api.nvim_feedkeys(vim.keycode("<C-g><C-g><C-n>"), "n", false)
     end)
