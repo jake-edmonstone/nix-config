@@ -1,9 +1,7 @@
 _:
 
 let
-  theme = import ../theme.nix;
-  inherit (theme) palette;
-  selectedLine = if theme.isDark then palette.comment else palette.selection;
+  inherit (import ../theme.nix) palette;
 in
 
 {
@@ -27,7 +25,7 @@ in
             "bold"
           ];
           optionsTextColor = [ palette.comment ];
-          selectedLineBgColor = [ selectedLine ];
+          selectedLineBgColor = [ palette.selection ];
           inactiveViewSelectedLineBgColor = [ "bold" ];
           cherryPickedCommitFgColor = [ palette.comment ];
           cherryPickedCommitBgColor = [ palette.cyan ];
