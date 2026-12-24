@@ -1,3 +1,16 @@
+local buf = vim.api.nvim_get_current_buf()
+vim.b.minicompletion_config = {
+  fallback_action = function()
+    -- Omnifunc temporarily removes the prefix. Wait for Neovim to restore it.
+    vim.schedule(function()
+      if vim.api.nvim_get_current_buf() ~= buf or vim.fn.mode() ~= "i" or vim.fn.pumvisible() == 1 then return end
+      local before = vim.api.nvim_get_current_line():sub(1, vim.fn.col(".") - 1)
+      if vim.fn.matchstr(before, [[\k*$]]):match("^%d+$") then return end
+      vim.api.nvim_feedkeys(vim.keycode("<C-g><C-g><C-n>"), "n", false)
+    end)
+  end,
+}
+
 require("mini.pairs").map_buf(0, "i", "$", {
   action = "closeopen",
   pair = "$$",
@@ -54,5 +67,5 @@ vim.api.nvim_buf_create_user_command(0, "MyTable", function(opts)
 end, { nargs = "+", desc = "Insert a Typst table (e.g. :MyTable 7 3)" })
 
 vim.b.undo_ftplugin = (vim.b.undo_ftplugin and vim.b.undo_ftplugin .. " | " or "")
-  .. "delcommand -buffer MyTable | delcommand -buffer Preamble"
+  .. "unlet! b:minicompletion_config | delcommand -buffer MyTable | delcommand -buffer Preamble"
   .. " | nunmap <buffer> <leader>cp| nunmap <buffer> <leader>cP| call v:lua.MiniPairs.unmap_buf(0, 'i', '$', '$$')"
