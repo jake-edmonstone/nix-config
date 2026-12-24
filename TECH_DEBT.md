@@ -55,6 +55,22 @@ was closed. On a version bump, review every field written by
 and compare C++ and Typst startup against `nvim-unoptimized` (see tests/README.md).
 Remove the module when upstream closes the timing gap or provides a supported cache.
 
+## Neovim scrolling on wrapped lines
+
+**Status:** Keep `scrolloff=4` and the current `j`/`k` mappings. As of 2026-12-24,
+[upstream help](https://github.com/neovim/neovim/blob/master/runtime/doc/options.txt#L5681)
+still notes incomplete `smoothscroll` support for `gj` and `gk`. Holding either
+key in wrapped Typst prose can move the viewport several rows at once.
+Pre-scrolling with Ctrl-E/Ctrl-Y reduced jumps but changed cursor movement:
+on the 80-column PMATH 352 exam practice file, the early-scroll prototype
+returned to line 89 instead of 90 after 100 individual `j` presses and 100 `k`s.
+
+When upstream adds support, test native `:setlocal smoothscroll` in Rex at
+80 and 132 columns with wrapping and `scrolloff=4`. Repeat the round trip
+from line 90, checking for single-row scrolling in both directions, unchanged
+cursor positions and normal counted motions (`10j`, `5k`). Enable it in
+`config/nvim/lua/config/options.lua` and remove this entry once those pass.
+
 ## mini.nvim 0.19.0 in nixpkgs
 
 **Status:** [mini.nvim 0.19.0](https://github.com/nvim-mini/mini.nvim/releases/tag/v0.19.0)
