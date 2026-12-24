@@ -104,9 +104,7 @@ let
       ]
     ))
   ];
-in
-{
-  neovim = nixvim.legacyPackages.${pkgs.stdenv.hostPlatform.system}.makeNixvimWithModule {
+  editor = nixvim.legacyPackages.${pkgs.stdenv.hostPlatform.system}.makeNixvimWithModule {
     inherit pkgs;
     module = {
       withRuby = false;
@@ -133,4 +131,8 @@ in
       };
     };
   };
+in
+{
+  neovim = import ./treesitter-cache { inherit pkgs editor; };
+  neovim-unoptimized = editor;
 }

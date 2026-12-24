@@ -41,6 +41,20 @@ Commands typed during the asynchronous update survived all five trials.
 - Once stock passes, remove the overlay file and its `flake.nix` import.
   Keep Git asynchronous and run `nix build --no-link .#checks.aarch64-darwin.config`.
 
+## Neovim Tree-sitter query analysis cache
+
+**Status:** Local Darwin optimization in `modules/treesitter-cache`. It relies on
+Tree-sitter 0.27.1 private query fields and the Nixvim wrapper layout. It skips
+pattern analysis only for matching parser identities and exact query bytes.
+
+Track [analysis performance](https://github.com/tree-sitter/tree-sitter/issues/6112)
+and [query caching](https://github.com/tree-sitter/tree-sitter/issues/1942).
+The [serialization proposal](https://github.com/tree-sitter/tree-sitter/pull/2594)
+was closed. On a version bump, review every field written by
+`ts_query__analyze_patterns` before updating the guard. Run the Neovim check
+and compare C++ and Typst startup against `nvim-unoptimized` (see tests/README.md).
+Remove the module when upstream closes the timing gap or provides a supported cache.
+
 ## mini.nvim 0.19.0 in nixpkgs
 
 **Status:** [mini.nvim 0.19.0](https://github.com/nvim-mini/mini.nvim/releases/tag/v0.19.0)

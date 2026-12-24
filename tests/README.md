@@ -57,6 +57,14 @@ Run from the repo with the installed Nix wrappers, Python 3 and Git. The default
 editor embeds its Lua configuration. Build changes with `nix build .#nvim`
 and use `./result/bin/nvim` for the Lua checks before switching.
 
+The Darwin build verifies that every discovered query replays the same analysis
+fields as stock Tree-sitter. `nix build --no-link .#checks.aarch64-darwin.neovim`
+also compares C++ and Typst capture ranges and indentation with stock and tests
+the fallback by changing the query text. To benchmark after switching, build
+`nix build --no-link --print-out-paths .#nvim-unoptimized` and pass its
+`/bin/nvim` to the startup suite with `--binary` and `--files empty main.cpp main.typ`.
+The installed (before) column is then the optimized editor.
+
 ```sh
 python tests/bench_nvim.py --quick
 python tests/bench_nvim.py --output /tmp/nvim-before.json

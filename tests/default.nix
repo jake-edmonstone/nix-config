@@ -56,6 +56,11 @@ in
   '';
   neovim = check "neovim-tests" [ nvim ] ''
     export NVIM_LOG_FILE="$TMPDIR/nvim.log"
+    for editor in ${nvim.unoptimized} ${nvim}; do
+      HOME="$(mktemp -d)" OUTPUT="$TMPDIR/$(basename "$editor")" "$editor/bin/nvim" \
+        --headless -n -i NONE '+luafile tests/test_nvim_queries.lua' +qa!
+    done
+    diff -u "$TMPDIR/$(basename ${nvim.unoptimized})" "$TMPDIR/$(basename ${nvim})"
     nvim --clean --headless -i NONE -n -l tests/test_mini_files_git.lua "$PWD"
     for test in tests/test_nvim.lua tests/test_nvim_restart.lua; do
       HOME="$(mktemp -d)" nvim --headless -i NONE -n "+luafile $test" +qa!
