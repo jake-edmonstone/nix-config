@@ -54,6 +54,11 @@ local function refresh(self)
 	local data = read(self)
 	if not data then return false end
 	cache.data, cache.summary, cache.click = data, nil, nil
+	cache.nameWidth = 0
+	for _, task in ipairs(data.tasks) do
+		local marker = data.active and data.active.task == task and 2 or 0
+		cache.nameWidth = math.max(cache.nameWidth, rex.text.width(task.name) + marker)
+	end
 	selectTask(self, data.byKey[self.state.taskKey] or data.tasks[1])
 	if not data.active then
 		stopTick(cache)
@@ -172,7 +177,10 @@ end
 
 local function duration(seconds)
 	seconds = math.max(0, math.floor(seconds))
-	return string.format("%d:%02d:%02d", math.floor(seconds / 3600), math.floor(seconds / 60) % 60, seconds % 60)
+	local h, m, s = math.floor(seconds / 3600), math.floor(seconds / 60) % 60, seconds % 60
+	if h > 0 then return string.format("%dh %02dm %02ds", h, m, s) end
+	if m > 0 then return string.format("%dm %02ds", m, s) end
+	return s .. "s"
 end
 
 local function draw(self, frame)
@@ -188,26 +196,30 @@ local function draw(self, frame)
 		frame:print(1, 1, "Enlarge pane or press q")
 		return
 	end
-	local labels = frame:cut_left(width - 12)
+	local timeX = width - 12
+	local labels = frame:cut_left(timeX - 2)
+	local function elapsed(seconds)
+		return string.format("%12s", duration(seconds))
+	end
 	local function row(y, left, right)
 		labels:print(2, y, left)
-		frame:print(width - 10, y, right)
+		frame:print(timeX, y, right)
 	end
 	row(1, active and green("● " .. active.task.name) or muted("Not tracking"),
-		active and green(duration(os.time() - active.start)) or "")
+		active and green(elapsed(os.time() - active.start)) or "")
 	local function period(k, label, seconds)
-		return { key = k, label = width >= 56 and label .. " " .. duration(seconds) or label }
+		return { key = k, label = width >= 64 and label .. " " .. duration(seconds) or label }
 	end
 	local _, body = frame:cut_top(2)
 	cache.periods = body:cut_top(1):hints({
 		period("1", "Today", report.day), period("2", "Week", report.week), period("3", "Month", report.month),
 	})
-	row(5, accent(report.label), accent(duration(report.sum)))
+	row(5, accent(report.label), accent(elapsed(report.sum)))
 	local y = 6
 	if height >= #report.bars + 12 then
 		for _, bar in ipairs(report.bars) do
-			local size = math.floor((width - 23) * bar.seconds / report.peak + 0.5)
-			row(y, bar.label, duration(bar.seconds))
+			local size = math.floor((timeX - 11) * bar.seconds / report.peak + 0.5)
+			row(y, bar.label, elapsed(bar.seconds))
 			frame:print(9, y, green(string.rep("█", size)))
 			y = y + 1
 		end
@@ -215,12 +227,25 @@ local function draw(self, frame)
 	local count = height - y - 3
 	local first = math.max(1, cache.selected - count + 1)
 	local tasks = cache.data.tasks
+	-- Clip long names in terminal cells, leaving the chart and durations intact.
+	-- Names start at column 4. Leave two blank cells before the bars.
+	local barX = width >= 56 and report.sum > 0 and math.min(cache.nameWidth + 6, math.floor(width * 0.3))
+	local names = barX and frame:cut_left(barX - 3) or labels
 	if #tasks == 0 then frame:print(2, y + 1, "Press n to start a new task") end
 	for i = first, math.min(#tasks, first + count - 1) do
 		local task = tasks[i]
 		local name = active and active.task == task and "● " .. task.name or task.name
 		local line = y + 1 + i - first
-		row(line, i == cache.selected and accent("▎ " .. name) or "  " .. name, duration(report.totals[task.key] or 0))
+		local seconds = report.totals[task.key] or 0
+		names:print(2, line, i == cache.selected and accent("▎ " .. name) or "  " .. name)
+		frame:print(timeX, line, elapsed(seconds))
+		if barX and seconds > 0 then
+			local share = seconds / report.sum
+			local size = math.max(1, math.floor((timeX - barX - 8) * share + 0.5))
+			local percent = share < 0.01 and " <1%" or string.format("%3d%%", math.floor(100 * share + 0.5))
+			frame:print(barX, line, accent(string.rep("█", size)))
+			frame:print(timeX - 6, line, percent)
+		end
 		cache.rows[line] = task
 	end
 	local _, footer = frame:cut_top(height - 2)

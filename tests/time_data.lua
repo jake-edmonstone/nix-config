@@ -50,8 +50,9 @@ rex.exec = function(argv)
 	return { ok = true, stdout = "fixture" }
 end
 rex.json = { decode = function() return rows end }
+rex.text = { width = string.len } -- ASCII task names in these fixtures
 rex.tui = {
-	style = function() end,
+	style = function() return function(text) return text end end,
 	field = function()
 		return { text = "", insert = function(self, text) self.text = self.text .. text end }
 	end,
@@ -72,6 +73,31 @@ local b = {
 	end,
 }
 block.create(b)
+-- The two equal intervals are in December, not the current January.
+local frame = { height = 24, width = 56 }
+function frame:cut_left() return self end
+function frame:cut_top() return self, self end
+function frame:hints() return {} end
+local percentages, barX = {}, nil
+function frame:print(x, _, text)
+	if x ~= 9 and text:find("█") then barX = x end
+	if text:match("%%$") then table.insert(percentages, text) end
+end
+block.methods.month.run(b)
+block.draw(b, frame)
+assert(#percentages == 0)
+block.key(b, { key = "h" })
+frame.width = 55
+block.draw(b, frame)
+assert(#percentages == 0)
+frame.width = 56
+block.draw(b, frame)
+assert(percentages[1] == " 50%" and percentages[2] == " 50%")
+assert(barX == 16) -- capped at 30% of 56
+frame.width = 80
+block.draw(b, frame)
+assert(barX == 4 + #"Study (tag)" + 2)
+block.methods.week.run(b)
 b.cache.summary = {}
 midnight(b)
 assert(not b.cache.summary)
