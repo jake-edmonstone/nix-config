@@ -12,10 +12,17 @@ vim.api.nvim_create_autocmd("TextYankPost", {
 vim.api.nvim_create_autocmd("FileType", {
   group = augroup,
   pattern = { "text", "plaintex", "typst", "gitcommit", "markdown" },
-  callback = function()
+  callback = function(ev)
     if vim.wo.spell then return end
-    vim.wo.spell = true
-    vim.b.undo_ftplugin = (vim.b.undo_ftplugin and vim.b.undo_ftplugin .. " | " or "") .. "setlocal nospell"
+    local win = vim.api.nvim_get_current_win()
+    vim.schedule(function()
+      if not vim.api.nvim_win_is_valid(win) or vim.api.nvim_win_get_buf(win) ~= ev.buf then return end
+      if vim.bo[ev.buf].filetype ~= ev.match or vim.wo[win].spell then return end
+
+      vim.wo[win].spell = true
+      local b = vim.b[ev.buf]
+      b.undo_ftplugin = (b.undo_ftplugin and b.undo_ftplugin .. " | " or "") .. "setlocal nospell"
+    end)
   end,
 })
 

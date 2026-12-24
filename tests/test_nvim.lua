@@ -179,9 +179,16 @@ local function check()
 	vim.bo.filetype = "xml"
 	assert(vim.bo.shiftwidth == 4 and vim.bo.tabstop == 4 and vim.bo.softtabstop == 4)
 	vim.bo.filetype = "text"
-	assert(vim.wo.spell)
+	assert(not vim.wo.spell, "spell loading should be deferred")
+	assert(vim.wait(1000, function() return vim.wo.spell end))
 	vim.bo.filetype = "cpp"
 	assert(not vim.wo.spell)
+	vim.bo.filetype = "text"
+	vim.bo.filetype = "cpp"
+	local flushed = false
+	vim.schedule(function() flushed = true end)
+	assert(vim.wait(1000, function() return flushed end))
+	assert(not vim.wo.spell, "stale spell callback enabled spelling for C++")
 	vim.bo.filetype = "text"
 	assert(vim.bo.shiftwidth == 2 and vim.bo.tabstop == 2 and vim.bo.softtabstop == 0)
 	assert(vim.bo.omnifunc == "")
