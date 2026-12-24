@@ -15,6 +15,29 @@ The official beta installer/updater owns the app and bundled server. Home
 Manager links its Current CLI and deploys config and generated theme files.
 No additional Rex server is installed.
 
+## Timewarrior
+
+The dashboard uses Rex's experimental Lua block API (tested on Server
+1.1.0-preview.4). After switching, run `rex config check` and `rex config reload`,
+then reload Hammerspoon 2. Set Rex Quick Terminal to This Mac and enable
+closing on focus loss. Hyper-H toggles the same dashboard over any app.
+It occupies the Quick Terminal, leaving normal tabs alone. While
+tracking, click the macOS menu bar timer to open a specific period.
+
+- `n`, type or paste a name, Enter: create and start a task. Escape cancels.
+- Click, scroll, or use `j`/`k` or arrows to select a task. Double-click or
+  press Enter to resume or switch. `s`: stop.
+- Click Today, Week or Month or press `1`/`2`/`3`. `h`/`l`: previous or next period.
+- Click any footer action to run it.
+- The dashboard refreshes on focus. Press `r` for external edits while focused,
+  or `q` or Escape to hide without stopping the timer.
+
+The dashboard groups Timewarrior intervals by tags. New names use a
+`task:` prefix so names like “today” aren't interpreted as dates. Starting
+these tasks does not copy notes. Legacy tags use `timew continue`, which
+also copies the previous interval's annotation. Reports
+credit the entire interval to its local start date; weeks begin Monday.
+
 ## Appearance
 
 Import `~/.config/rex/themes/Dracula` and

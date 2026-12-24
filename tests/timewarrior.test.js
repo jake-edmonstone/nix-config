@@ -1,0 +1,179 @@
+const assert = require("node:assert/strict");
+const test = require("node:test");
+const { spawnSync } = require("node:child_process");
+const setupTimewarrior = require("../config/hammerspoon/timewarrior.js");
+
+test("launcher toggles only for Hyper-H or hidden panels and keeps the latest report", async () => {
+  let launch, hyper, finish;
+  const requests = [];
+  const panel = { title: "Window 123 - quick-terminal", isVisible: true, isStandard: false };
+  const app = { allWindows: [panel], isHidden: false, unhide() { this.isHidden = false; } };
+  const hs = {
+    application: { matchingBundleID: () => app },
+    hotkey: {
+      bind: () => true,
+      createModal: () => ({ bind(_, key, fn) { if (key === "h") hyper = fn; } }),
+    },
+    fs: { homeDirectory: () => "/test" },
+    task: { runAsync(path, args) {
+      assert.equal(path, "/test/.config/Hammerspoon2/rex");
+      requests.push(args);
+      if (requests.length === 1) return new Promise(resolve => { finish = resolve; });
+      if (args.includes("bootstrap=true")) return { stdout: "created\n" };
+      if (args.includes("view=week") && !args.includes("opened=true")) throw new Error("missing");
+      return { stdout: "" };
+    } },
+  };
+  require("node:vm").runInNewContext(require("node:fs").readFileSync("config/hammerspoon/init.js", "utf8"), {
+    hs, require: () => fn => { launch = fn; }, console,
+  });
+  const first = launch("day");
+  await launch("week");
+  await launch("month");
+  finish();
+  await first;
+  assert.equal(requests.length, 2);
+  assert(requests[0].includes("opened=true") && requests[1].includes("view=month"));
+  await hyper();
+  assert(!requests[2].includes("opened=true"));
+  app.isHidden = true;
+  await launch("week");
+  assert(!app.isHidden && requests[4].includes("bootstrap=true"));
+  assert(requests[5].includes("opened=true") && requests[5].includes("view=week"));
+});
+
+test("Timewarrior follows data changes and wake without polling", async (t) => {
+  let wake, change, read, reads = 0, watching = false, starts = 0;
+  const timers = new Set();
+  const dir = "/test/.local/share/timewarrior/data";
+  let now = Date.parse("2026-12-23T01:12:30Z");
+  t.mock.method(Date, "now", () => now);
+  const item = {
+    setMenu(menu) { this.menu = menu; },
+    setTooltip(text) { this.tooltip = text; },
+    show() { this.visible = true; },
+    hide() { this.visible = false; },
+  };
+  global.hs = {
+    menubar: { create: () => item },
+    power: { on: (_, fn) => { wake = fn; } },
+    fs: {
+      homeDirectory: () => "/test",
+      createPathWatcher: path => ({
+        setCallback(fn) {
+          assert.equal(path, dir);
+          change = flag => fn([flag ? dir : dir + "/2026-12.data"], [flag ? [flag] : []]);
+          return this;
+        },
+        start() { assert(!watching); watching = true; starts++; },
+        stop() { watching = false; },
+      }),
+    },
+    timer: {
+      doAfter(delay, fn) {
+        const timer = { delay, fn, stop() { timers.delete(this); } };
+        timers.add(timer);
+        return timer;
+      },
+    },
+    task: { runAsync: (path, args, options) => {
+      reads++;
+      assert.equal(path, "/test/.config/Hammerspoon2/timew");
+      assert.equal(options.timeout, 5);
+      assert.deepEqual(args, ["export", "@1"]);
+      return read();
+    } },
+  };
+  t.after(() => { delete global.hs; });
+  function tick(delay, result) {
+    const timer = [...timers].find(timer => timer.delay === delay);
+    assert(timer);
+    timer.stop();
+    read = typeof result === "function" ? result : () => ({ stdout: JSON.stringify(result) });
+    return timer.fn();
+  }
+
+  setupTimewarrior(key => key);
+  assert.deepEqual(item.menu.map(entry => entry.fn()), ["day", "week", "month"]);
+  const empty = process.env.TEST_TIMEW_HOME ? checkTimewarrior(process.env.TEST_TIMEW_HOME) : {
+    exitCode: 255, stderr: "ID '@1' does not correspond to any tracking.\n",
+  };
+  await tick(0.2, () => Promise.reject(empty));
+  assert(!item.visible && !timers.size);
+  change();
+  const task = "An unusually long research project";
+  const start = "20261221T230000Z";
+  await tick(0.2, [{ start, tags: ["task:" + task] }]);
+  assert(item.visible && item.title.endsWith("…  26h 12m"));
+  assert.equal(item.tooltip, task + "  26h 12m");
+  now += 30000;
+  await tick(30);
+  assert.equal(reads, 2);
+  assert.equal(item.tooltip, task + "  26h 13m");
+
+  t.mock.method(console, "warn", () => {});
+  change();
+  await tick(0.2, () => Promise.reject(new Error("busy")));
+  assert(item.visible);
+  await tick(2, [{ start, tags: ["task:Writing", "subtask:A"] }]);
+  assert.equal(item.title, "task:Writing, subtask:A  26h 13m");
+
+  let finish;
+  change();
+  const reading = tick(0.2, () => new Promise(resolve => { finish = resolve; }));
+  change();
+  change();
+  assert.equal(timers.size, 1);
+  finish({ stdout: "[]" });
+  await reading;
+  assert(item.visible);
+  await tick(0.2, [{ start, end: "20261223T011300Z" }]);
+  assert(!item.visible && !timers.size);
+  wake();
+  await tick(0.2, [{ start: "20261223T001300Z", tags: ["task:Study notes"] }]);
+  assert(item.visible && item.title === "Study notes  1h");
+
+  for (const flag of ["mustScanSubDirs", "userDropped", "kernelDropped", "rootChanged"]) {
+    change(flag);
+    await tick(0.2, [{ start, tags: ["task:a, b"] }]);
+    assert(item.title.startsWith('"a, b"  '));
+  }
+  assert(watching && starts === 2);
+  change();
+  const failure = () => Promise.reject({ exitCode: 255, stderr: "Cannot read database" });
+  await tick(0.2, failure);
+  await tick(2, failure);
+  assert(item.visible);
+  await tick(4, failure);
+  assert(!item.visible && timers.size === 1);
+  await tick(8, [{ start, tags: ["a", "b"] }]);
+  assert(item.visible && item.title.startsWith("a, b  "));
+});
+
+// The Nix check runs the actual Home Manager activation in a disposable HOME.
+function checkTimewarrior(home) {
+  const env = { PATH: process.env.PATH, HOME: home, TZ: "UTC" };
+  const run = (...args) => spawnSync("timew", args, { env, encoding: "utf8", timeout: 5000 });
+  function timew(...args) {
+    const result = run(...args);
+    assert.equal(result.status, 0, result.stderr || result.stdout);
+    return result.stdout;
+  }
+  assert.deepEqual(JSON.parse(timew("export")), []);
+  const empty = run("export", "@1");
+  assert.equal(empty.status, 255);
+  timew("start", "2025-01-15T10:00:00", "task:today");
+  timew("start", "2025-01-15T11:00:00", "legacy", "notes");
+  timew("stop", "2025-01-15T12:00:00");
+  const [first, second] = JSON.parse(timew("export"));
+  assert.deepEqual(first.tags, ["task:today"]);
+  assert.equal(first.end, second.start);
+  assert.equal(second.end, "20250115T120000Z");
+  timew("annotate", "@1", "example");
+  timew("continue", "@1");
+  const [active] = JSON.parse(timew("export", "@1"));
+  assert.deepEqual(active.tags, ["legacy", "notes"]);
+  assert.equal(active.annotation, "example");
+  assert(!active.end);
+  return { exitCode: empty.status, stderr: empty.stderr };
+}

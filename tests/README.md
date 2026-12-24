@@ -5,6 +5,8 @@ configuration in isolated build directories. To run individual checks from
 the repository root with the installed Nix-wrapped Neovim:
 
 ```sh
+# Timewarrior menu behavior and dashboard calendar calculations
+nix build --no-link .#checks.aarch64-darwin.timewarrior
 PYTHONDONTWRITEBYTECODE=1 python -m unittest discover -s tests -p 'test_*.py' -v
 NVIM_LOG_FILE=/tmp/nvim-mini-files-test.log nvim --clean --headless -i NONE -n -l tests/test_mini_files_git.lua "$PWD"
 XDG_DATA_HOME="$(mktemp -d)" XDG_CACHE_HOME="$(mktemp -d)" XDG_STATE_HOME="$(mktemp -d)" NVIM_LOG_FILE=/tmp/nvim-test.log nvim --headless -i NONE -n '+luafile tests/test_nvim.lua' +qa!

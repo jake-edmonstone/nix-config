@@ -23,6 +23,15 @@ let
     '';
 in
 {
+  timewarrior = check "timewarrior-tests" [ pkgs.nodejs pkgs.lua5_1 pkgs.timewarrior ] ''
+    export XDG_CONFIG_HOME="$HOME/.config" XDG_DATA_HOME="$HOME/.local/share"
+    run() { "$@"; }
+    ${builtins.replaceStrings [ homeConfig.home.homeDirectory ] [ "$HOME" ] homeConfig.home.activation.timewarriorData.data}
+    node --check config/hammerspoon/init.js
+    TEST_TIMEW_HOME="$HOME" node --test tests/timewarrior.test.js
+    TZ=:${pkgs.tzdata}/share/zoneinfo/America/Toronto lua tests/time_data.lua
+  '';
+
   config = check "config-tests" [ pkgs.python3 pkgs.nushell pkgs.bash ] ''
     export XDG_CONFIG_HOME="$HOME/.config"
     mkdir -p "$XDG_CONFIG_HOME/nushell"

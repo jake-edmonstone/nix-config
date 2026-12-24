@@ -225,8 +225,13 @@ replace or remove the Rex rule as required by the native implementation.
 
 ## Rex Timewarrior status integration
 
-**Status:** Blocked by missing custom status-widget support in Rex as of
-2026-12-21.
+**Status:** Tested the native Timewarrior dashboard on an isolated Rex
+Server 1.1.0-preview.4 on 2026-12-24. All three reports reused one block.
+After activation, verify Hyper-H toggles Quick Terminal from Rex and other
+apps without moving tabs, and that Escape, q and focus loss hide it. Check
+the Hammerspoon menu timer follows task switches, opens each report and
+disappears on stop. If this meets the need, retire this entry without
+waiting for Rex widgets.
 
 The former tmux status line displayed the active Timewarrior tag and current
 interval duration, refreshed every five seconds. The native Rex
@@ -248,13 +253,45 @@ protocol is not a general-purpose replacement for a configurable status bar.
   It runs a background service and Oh My Posh to render a
   [floating overlay per tab](https://github.com/kenbanks-peng/rex-statusline/blob/main/docs/rex-integration.md).
   Its documented shell integrations cover Bash and Zsh, not Nushell.
-- No workaround is installed: avoid nesting tmux solely for its status line
-  or dedicating a Rex pane to a timer. The tmux module and its status helper
-  have been removed as part of the migration to Rex; Timewarrior remains installed.
-- Watch for plugin UI types that can display persistent text across tabs
-  without a dedicated pane. Add a native display of
-  the active tag and elapsed time, with no idle polling when practical, then
-  remove this entry after verifying start/stop updates and refresh cost.
+
+## Rex standalone floating blocks
+
+**Status:** Hyper-H uses [Quick Terminal](https://www.superlogical.com/rex/docs/reference/mac-settings#quick-terminal-window)
+as a dedicated Timewarrior panel. A floating layer inside a tab cannot appear
+over other apps on its own. Detaching a tab previously moved the wrong tab.
+
+- Check the [Mac actions](https://www.superlogical.com/rex/docs/reference/mac-actions)
+  and [Lua API](https://www.superlogical.com/rex/docs/reference/api) for a way
+  to toggle a standalone block over any app without taking over Quick Terminal.
+- If supported, replace the named session, first-launch error matching and
+  Mac client lookup in `config/hammerspoon/init.js` and
+  `config/rex/{dashboard,quick_terminal}.lua`. Retest whether the explicit
+  unhide is still needed to keep the main Rex window behind the current app.
+- Retire after verifying Hyper-H and menu reports reuse one panel from Rex
+  and Safari, no tabs move, and q, Escape and focus loss dismiss the panel
+  without stopping the timer.
+
+## Rex Lua block API review
+
+**Ongoing:** At each tech debt review and Rex Server upgrade, check the
+latest upstream changelog and [API reference](https://www.superlogical.com/rex/docs/reference/api)
+for breaking changes, deprecations and new helpers. Last tested:
+`1.1.0-preview.3` on 2026-12-23.
+
+- Confirmed `on.paste`, stoppable `self:every` timers, persisted selection,
+  and clickable `frame:hints` via `:at(x, y)`. Revisit `frame:list` when it
+  can render right-aligned durations alongside clipped task names. Compare
+  [Rex Board](https://github.com/fzdwx/rex-board/blob/5553662855df8657b6172f185d3759d85173e818/plugin/rex-board.lua#L81)
+  and the [Kaomoji picker](https://github.com/chrismo/agent-rig/blob/b104a55dae34bc5b1bd394a2e1ad8f7619aefb2e/terminal/rex/kaomoji.lua#L104).
+  Use `rex.profile.callbacks()` in an isolated copy to check render costs.
+- Compare `config/rex/{dashboard,quick_terminal,tracker,time_data}.lua`
+  with current block lifecycle, input, rendering, timer and process APIs.
+  Prefer native helpers where they simplify the code without changing behavior.
+- Run `nix build --no-link .#checks.aarch64-darwin.timewarrior`. On an isolated Rex
+  server with a temporary Timewarrior database, verify opening, creating,
+  switching and stopping tasks, refreshing reports, resizing and closing.
+- Record the version, date and findings here. Keep this entry while we
+  maintain a custom block, even when no changes are needed.
 
 ## Rex last-used session shortcut
 
