@@ -3,14 +3,16 @@ local M = {}
 local api = vim.api
 
 --- Context providers — each returns a string or nil.
---- Output uses @file#Lstart-end mentions.
+--- Output uses path:start-end references.
 
 --- Returns the relative path of the current buffer, or nil for unnamed/special buffers.
 local function buf_path()
   if vim.bo.buftype ~= "" then return nil end
   local name = api.nvim_buf_get_name(0)
   if name == "" then return nil end
-  return vim.fn.fnamemodify(name, ":.")
+  local path = vim.fn.fnamemodify(name, ":.")
+  if path:find('[%s"]') then return string.format("%q", path) end
+  return path
 end
 
 function M.selection_lines()
@@ -30,17 +32,17 @@ end
 local function diagnostics(path, line)
   local parts = {}
   for _, d in ipairs(vim.diagnostic.get(0, { lnum = line })) do
-    parts[#parts + 1] = string.format("@%s#L%d: %s", path, d.lnum + 1, d.message:gsub("%s+", " "))
+    parts[#parts + 1] = string.format("%s:%d: %s", path, d.lnum + 1, d.message:gsub("%s+", " "))
   end
   if #parts > 0 then return table.concat(parts, line and "; " or "\n") end
 end
 
 local contexts = {
-  ["@buffer"] = function(path) return "@" .. path end,
-  ["@cursor"] = function(path) return string.format("@%s#L%d", path, vim.fn.line(".")) end,
+  ["@buffer"] = function(path) return path end,
+  ["@cursor"] = function(path) return string.format("%s:%d", path, vim.fn.line(".")) end,
   ["@selection"] = function(path)
     local first, last = M.selection_lines()
-    if first then return string.format("@%s#L%d-%d", path, first, last) end
+    if first then return string.format("%s:%d-%d", path, first, last) end
   end,
   ["@diagnostic"] = function(path) return diagnostics(path, vim.fn.line(".") - 1) end,
   ["@diagnostics"] = function(path) return diagnostics(path) end,
