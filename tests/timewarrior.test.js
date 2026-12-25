@@ -3,7 +3,17 @@ const test = require("node:test");
 const { spawnSync } = require("node:child_process");
 const setupTimewarrior = require("../config/hammerspoon/timewarrior.js");
 
-test("Rex parking, normal layouts, recovery and native hiding fallback", () => {
+function loadConfig(hs, context) {
+  const load = name => {
+    if (name === "./timewarrior.js") return context.setup ?? (() => {});
+    assert.equal(name, "./dashboard.js");
+    return require("../config/hammerspoon/dashboard.js");
+  };
+  Object.assign(context, { hs, require: load, console });
+  require("node:vm").runInNewContext(require("node:fs").readFileSync("config/hammerspoon/init.js", "utf8"), context);
+}
+
+test("Rex parking, normal layouts, recovery and native hiding fallback", async () => {
   class HSRect {
     constructor(x, y, w, h) { Object.assign(this, { x, y, w, h }); }
   }
@@ -38,19 +48,21 @@ test("Rex parking, normal layouts, recovery and native hiding fallback", () => {
   const requests = [];
   hs.fs = { homeDirectory: () => "/test" };
   hs.task = { runAsync: (_, args) => requests.push(args) };
-  const ctx = { hs, HSRect, require: () => () => {} };
-  require("node:vm").runInNewContext(require("node:fs").readFileSync("config/hammerspoon/init.js", "utf8"), ctx);
+  const ctx = { HSRect };
+  loadConfig(hs, ctx);
   assert.deepEqual(win.frame, screen.frame);
   const away = () => ctx.hideOthers(["com.apple.Safari"]);
   away();
   away();
   assert.deepEqual(win.frame, corner);
+  await new Promise(setImmediate);
   assert.equal(requests.length, 0);
   Object.assign(panel, { title: "Window 123 - quick-terminal", isVisible: true });
   keys.b();
   assert(requests[0].includes("dismiss=true"));
   panel.isVisible = false;
   keys.b();
+  await new Promise(setImmediate);
   assert.equal(requests.length, 1);
   keys.t();
   assert.deepEqual(win.frame, screen.frame);
@@ -93,9 +105,7 @@ test("launcher toggles only for Hyper-W or hidden panels and keeps the latest re
       return { stdout: "" };
     } },
   };
-  require("node:vm").runInNewContext(require("node:fs").readFileSync("config/hammerspoon/init.js", "utf8"), {
-    hs, require: () => fn => { launch = fn; }, console,
-  });
+  loadConfig(hs, { setup: fn => { launch = fn; } });
   const first = launch("day");
   await launch("week");
   await launch("month");
@@ -109,6 +119,56 @@ test("launcher toggles only for Hyper-W or hidden panels and keeps the latest re
   await launch("week");
   assert(!app.isHidden && requests[4].includes("bootstrap=true"));
   assert(requests[5].includes("opened=true") && requests[5].includes("view=week"));
+});
+
+test("rapid layout changes, auto-hide and repeated toggles are serialized", async () => {
+  const panel = { title: "Rex - quick-terminal", isVisible: true, isStandard: false };
+  let finish;
+  const requests = [];
+  const launch = require("../config/hammerspoon/dashboard.js")({
+    application: { matchingBundleID: () => ({ allWindows: [panel] }) },
+    fs: { homeDirectory: () => "/test" },
+    task: { runAsync(_, args) {
+      requests.push(args);
+      if (requests.length === 1) return new Promise(resolve => { finish = resolve; });
+    } },
+  }, "rex");
+  async function burst(actions, visible = true) {
+    requests.length = 0;
+    panel.isVisible = true;
+    const first = launch("week");
+    for (const action of actions) await launch(action);
+    assert.equal(requests.length, 1);
+    panel.isVisible = visible;
+    finish();
+    await first;
+    return requests.slice(1);
+  }
+  const [dismiss] = await burst(["day", "dismiss"]);
+  assert(dismiss.includes("dismiss=true"));
+  assert.deepEqual(await burst(["dismiss"], false), []);
+  const [report] = await burst(["dismiss", "month"]);
+  assert(report.includes("view=month") && report.includes("opened=true"));
+  assert.deepEqual(await burst(["toggle", "toggle"]), []);
+  const [toggle] = await burst(["toggle", "toggle", "toggle"]);
+  assert.equal(toggle.at(-1), "/test/.config/rex/dashboard.lua");
+});
+
+test("failed opens and bootstrap errors release the launcher", async t => {
+  const warnings = [];
+  t.mock.method(console, "warn", message => warnings.push(message));
+  const launch = require("../config/hammerspoon/dashboard.js")({
+    application: { matchingBundleID: () => null },
+    fs: { homeDirectory: () => "/test" },
+    task: { runAsync(_, args) {
+      if (!args.includes("bootstrap=true")) throw { stderr: "existing session failed" };
+      if (!warnings.length) return { stdout: "" };
+      throw { stderr: "bootstrap failed" };
+    } },
+  }, "rex");
+  await launch("month");
+  await launch();
+  assert.deepEqual(warnings, ["Timewarrior: existing session failed", "Timewarrior: bootstrap failed"]);
 });
 
 test("Timewarrior follows data changes and wake without polling", async (t) => {

@@ -1,15 +1,29 @@
-{ config, lib, osConfig, pkgs, ... }:
+{
+  repoRoot,
+  config,
+  lib,
+  osConfig,
+  pkgs,
+  ...
+}:
 
 {
   targets.darwin.defaults."net.tenshu.Hammerspoon-2".dockMenuBehaviour = "menuBar";
 
   # Keep live config edits independent of a rebuild.
-  xdg.configFile = lib.genAttrs [ "Hammerspoon2/init.js" "Hammerspoon2/timewarrior.js" ] (name: {
-    source = config.lib.file.mkOutOfStoreSymlink
-      "${config.home.homeDirectory}/nix-config/config/hammerspoon/${baseNameOf name}";
-  }) // {
-    "Hammerspoon2/rex".source = config.lib.file.mkOutOfStoreSymlink
-      "${osConfig.homebrew.prefix}/bin/rex";
-    "Hammerspoon2/timew".source = lib.getExe' pkgs.timewarrior "timew";
-  };
+  xdg.configFile =
+    lib.genAttrs
+      [
+        "Hammerspoon2/init.js"
+        "Hammerspoon2/dashboard.js"
+        "Hammerspoon2/timewarrior.js"
+      ]
+      (name: {
+        source = config.lib.file.mkOutOfStoreSymlink "${repoRoot}/config/hammerspoon/${baseNameOf name}";
+      })
+    // {
+      "Hammerspoon2/rex".source =
+        config.lib.file.mkOutOfStoreSymlink "${osConfig.homebrew.prefix}/bin/rex";
+      "Hammerspoon2/timew".source = lib.getExe' pkgs.timewarrior "timew";
+    };
 }

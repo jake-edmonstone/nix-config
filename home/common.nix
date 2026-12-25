@@ -16,7 +16,6 @@ in
     ../modules/fzf.nix
     ../modules/lazygit.nix
     ../modules/neovim.nix
-    ../modules/claude.nix
     ../modules/codex.nix
     ../modules/python.nix
     # ../modules/jupyter.nix
@@ -24,6 +23,8 @@ in
     ../modules/copilot.nix
     ../modules/scripts.nix
   ];
+
+  _module.args.repoRoot = "${config.home.homeDirectory}/nix-config";
 
   home = {
     # Compatibility pin for data/layout migrations, not the package release.

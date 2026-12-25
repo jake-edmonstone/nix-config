@@ -106,14 +106,11 @@ function recoverRex() {
 recoverRex();
 hs.onShutdown = recoverRex;
 
-function quickTerminalVisible(rex) {
-  return rex && !rex.isHidden && rex.allWindows.some(win =>
-    win.isVisible && !win.isStandard && win.title?.endsWith(" - quick-terminal"));
-}
+const openTimewarrior = require("./dashboard.js")(hs, apps.t);
 
 function hideOthers(ids) {
   // Parking only moves the standard window, not the floating panel.
-  if (quickTerminalVisible(hs.application.matchingBundleID(apps.t))) openTimewarrior(null, true);
+  openTimewarrior("dismiss");
   for (const app of hs.application.runningApplications()) {
     if (app.kind === "standard" && app.bundleID && !ids.includes(app.bundleID) && !app.isHidden) {
       if (app.bundleID === apps.t && parkRex(app)) continue;
@@ -171,46 +168,6 @@ for (const [key, split] of Object.entries(splits)) {
 }
 if (!hs.hotkey.bind([], "f19", () => hyper.enter(), () => hyper.exit())) {
   console.error("Hyper: could not bind F19");
-}
-
-let opening = false;
-let pendingReport;
-async function openTimewarrior(view, dismiss = false) {
-  if (opening) {
-    if (view) pendingReport = view;
-    return;
-  }
-  opening = true;
-  const dir = hs.fs.homeDirectory() + "/.config";
-  const script = dir + "/rex/dashboard.lua";
-  const run = (...args) => hs.task.runAsync(dir + "/Hammerspoon2/rex",
-    ["--autostart=false", "do", ...args], { timeout: 5 });
-  const show = (...args) => run("-s", "quick-terminal", script, ...(view ? ["view=" + view] : []), ...args);
-  try {
-    if (dismiss) return await show("dismiss=true");
-    // Toggling Quick Terminal while Rex is hidden also raises its main window.
-    const rex = hs.application.matchingBundleID(apps.t);
-    // Menu items select a report, whereas Hyper-W always toggles.
-    const visible = view && quickTerminalVisible(rex);
-    if (rex?.isHidden) rex.unhide();
-    try {
-      await show(...(visible ? ["opened=true"] : []));
-    } catch (error) {
-      // Only bootstrap a missing session. Preserve the original error otherwise.
-      const result = await run("--all", script, "bootstrap=true");
-      if (result.stdout.trim() !== "created") throw error;
-      await show("opened=true");
-    }
-  } catch (error) {
-    console.warn("Timewarrior: " + (error.stderr || error));
-  } finally {
-    opening = false;
-    if (pendingReport) {
-      const next = pendingReport;
-      pendingReport = undefined;
-      return openTimewarrior(next);
-    }
-  }
 }
 
 require("./timewarrior.js")(openTimewarrior);

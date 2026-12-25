@@ -176,3 +176,51 @@ package.loaded.quick_terminal = function() toggles = toggles + 1; return true en
 dofile("config/rex/dashboard.lua")
 dofile("config/rex/dashboard.lua")
 assert(toggles == 3 and sleeps == 1)
+
+-- Don't toggle the wrong Mac when stale, remote or ambiguous clients are present.
+local toggle = dofile("config/rex/quick_terminal.lua")
+local function client(id, label, state, transport)
+	return {
+		client_id = id, connection_state = state or "connected",
+		principal = { transport = transport or "unix" },
+		info = { label = label, kind = "app", platform = "macos" },
+	}
+end
+local clients = { client("old", "Mac", "disconnected"), client("remote", "Mac", "connected", "tcp") }
+local target, calls = nil, 0
+local getenv = os.getenv
+os.getenv = function(name)
+	assert(name == "REX_CLIENT")
+	return target
+end
+rex.call = function(method, args)
+	if method == "client.list" then return { clients = clients } end
+	assert(method == "client.perform" and args.action == "client.quick_terminal.toggle")
+	calls = calls + 1
+	return args.client_id
+end
+assert(not toggle())
+clients[3] = client("local", "Mac")
+assert(toggle() == "local")
+clients[4] = client("other", "Studio")
+assert(not toggle())
+target = "other"
+assert(toggle() == "other")
+target = "Mac"
+assert(toggle() == "local")
+clients[4].info.label = "Mac"
+assert(not toggle())
+target = "absent"
+assert(not toggle() and calls == 3)
+os.getenv = getenv
+
+-- A failed toggle must surface immediately. A delayed, missing session times out.
+sessions, sleeps = {}, 0
+rex.call = function() return { sessions = sessions } end
+rex.sleep = function() sleeps = sleeps + 1 end
+package.loaded.quick_terminal = function() return nil, "offline" end
+local ok, err = pcall(dofile, "config/rex/dashboard.lua")
+assert(not ok and err:find("offline") and sleeps == 0)
+package.loaded.quick_terminal = function() return true end
+ok, err = pcall(dofile, "config/rex/dashboard.lua")
+assert(not ok and err:find("did not open") and sleeps == 20)
