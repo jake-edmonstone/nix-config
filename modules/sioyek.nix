@@ -1,8 +1,13 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   theme = import ../theme.nix;
-  rgb = builtins.mapAttrs (_: theme.toNormalizedRGB lib) theme.palette;
+  rgb = builtins.mapAttrs (_: theme.toNormalizedRGB lib) (removeAttrs theme.palette [ "name" ]);
 in
 
 {

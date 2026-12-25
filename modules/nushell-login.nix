@@ -1,4 +1,10 @@
-{ config, lib, osConfig, pkgs, ... }:
+{
+  config,
+  lib,
+  osConfig,
+  pkgs,
+  ...
+}:
 let
   inherit (config.home) username homeDirectory sessionVariablesPackage;
   # Evaluate only the managed login scripts, never the builder's environment.

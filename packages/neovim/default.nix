@@ -1,8 +1,8 @@
 { pkgs, nixvim }:
 let
   inherit (pkgs) lib;
-  cfg = ../config/nvim;
-  theme = import ../theme.nix;
+  cfg = ../../config/nvim;
+  theme = import ../../theme.nix;
   optionalPlugin = plugin: {
     inherit plugin;
     optional = true;
@@ -33,11 +33,12 @@ let
     ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [ pkgs.clang-tools ];
 
   # Keep the wrapper from rewriting PATH once per tool on every launch.
-  tools = pkgs.buildEnv {
-    name = "neovim-tools";
-    paths = extraPackages;
-    pathsToLink = [ "/bin" ];
-  };
+  binEnv =
+    name: paths:
+    pkgs.buildEnv {
+      inherit name paths;
+      pathsToLink = [ "/bin" ];
+    };
 
   themeLua = ''
     vim.g.theme_mode = ${builtins.toJSON theme.mode}
@@ -45,16 +46,22 @@ let
   '';
   plugins = with pkgs.vimPlugins; [
     # TODO: restore plain mini-nvim when nixpkgs-unstable reaches 0.19.0.
-    (mini-nvim.overrideAttrs (final: _: {
-      version = "0.19.0";
-      name = "vimplugin-mini.nvim-${final.version}";
-      src = pkgs.fetchFromGitHub {
-        owner = "nvim-mini";
-        repo = "mini.nvim";
-        tag = "v${final.version}";
-        hash = "sha256-gNo7kIfRKtPPrehBPpp+7AV4pojbH+CgcQ0o400aEHk=";
-      };
-    }))
+    (
+      assert lib.assertMsg (lib.versionOlder mini-nvim.version "0.19.0")
+        "Remove the mini.nvim override now that nixpkgs has caught up.";
+      mini-nvim.overrideAttrs (
+        final: _: {
+          version = "0.19.0";
+          name = "vimplugin-mini.nvim-${final.version}";
+          src = pkgs.fetchFromGitHub {
+            owner = "nvim-mini";
+            repo = "mini.nvim";
+            tag = "v${final.version}";
+            hash = "sha256-gNo7kIfRKtPPrehBPpp+7AV4pojbH+CgcQ0o400aEHk=";
+          };
+        }
+      )
+    )
     snacks-nvim
     dracula-nvim
     catppuccin-nvim
@@ -111,8 +118,20 @@ let
       withPython3 = false;
       withNodeJs = false;
       withPerl = false;
-      extraPackages = [ tools ];
+      extraPackages = [ (binEnv "neovim-tools" extraPackages) ];
       extraPlugins = plugins;
+      # Keep the caller's tools first, including project overrides.
+      extraPackagesAfter = [
+        (binEnv "neovim-fallbacks" (
+          with pkgs;
+          [
+            nushell
+            ripgrep
+            fd
+            git
+          ]
+        ))
+      ];
       extraConfigLua = themeLua + builtins.readFile (cfg + "/init.lua");
       extraFiles = lib.genAttrs [ "lua" "after" "queries" ] (name: {
         source = cfg + "/${name}";

@@ -1,5 +1,6 @@
 {
   config,
+  repoRoot,
   lib,
   pkgs,
   ...
@@ -8,17 +9,19 @@
 let
   home = config.home.homeDirectory;
   theme = import ../theme.nix;
-  typstDocs = pkgs.buildNpmPackage {
-    pname = "typst-docs-mcp";
-    version = "0.1.0";
-    src = pkgs.fetchgit {
-      url = "https://forge.dikka.dev/lab/typst-agent-toolkit.git";
-      rev = "0e218cfc80486c51ebb6fce53ef59f69440e4679";
-      hash = "sha256-ml74QZiVHmLknYaXHWlVXNSMYXbcRPTD9dQYmyXvVD8=";
-    };
-    npmDepsHash = "sha256-2xQxlbuw2fY9fwvTka5lPEsqLrXfT2C1RUOcd03eKrg=";
-    meta.mainProgram = "typst-docs-mcp";
-  };
+  typstDocs = pkgs.callPackage ../packages/typst-docs-mcp.nix { };
+  trustedProjects = [
+    home
+    repoRoot
+    "${home}/work"
+    "${home}/work/academic/undergrad/4A/cs350"
+    "${home}/work/research/drp-presentation"
+    "${home}/projects/jake-edmonstone.github.io"
+    "${home}/projects/poker-study"
+    "${home}/projects"
+    "${home}/misc"
+  ]
+  ++ lib.optional pkgs.stdenv.hostPlatform.isDarwin "${home}/Library/Mobile Documents/com~apple~CloudDocs";
   chromeTheme = palette: {
     accent = palette.pink;
     contrast = 60;
@@ -98,20 +101,9 @@ in
 
       plugins."github@openai-curated".enabled = true;
 
-      projects = {
-        "${home}/nix-config".trust_level = "trusted";
-        "${home}/work".trust_level = "trusted";
-        "${home}/work/academic/undergrad/4A/cs350".trust_level = "trusted";
-        "${home}/work/research/drp-presentation".trust_level = "trusted";
-        "${home}/projects/jake-edmonstone.github.io".trust_level = "trusted";
-        "${home}/projects/poker-study".trust_level = "trusted";
-        "${home}/projects".trust_level = "trusted";
-        "${home}/misc".trust_level = "trusted";
-        "${home}".trust_level = "trusted";
-      }
-      // lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
-        "${home}/Library/Mobile Documents/com~apple~CloudDocs".trust_level = "trusted";
-      };
+      projects = lib.genAttrs trustedProjects (_: {
+        trust_level = "trusted";
+      });
     }
     // lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
       desktop = {

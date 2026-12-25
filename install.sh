@@ -45,13 +45,18 @@ if ! xcode-select -p >/dev/null 2>&1; then
   exit 0
 fi
 
-if command -v nix >/dev/null 2>&1; then
-  NIX_BIN="$(command -v nix)"
-elif [[ -x /nix/var/nix/profiles/default/bin/nix ]]; then
-  NIX_BIN="/nix/var/nix/profiles/default/bin/nix"
-else
-  NIX_BIN=""
-fi
+find_nix() {
+  local profile=/nix/var/nix/profiles/default/bin/nix
+  if [[ "$1" == profile && -x "$profile" ]]; then
+    printf '%s\n' "$profile"
+  elif command -v nix >/dev/null 2>&1; then
+    command -v nix
+  elif [[ -x "$profile" ]]; then
+    printf '%s\n' "$profile"
+  fi
+}
+
+NIX_BIN="$(find_nix path)"
 nix_version="$(${NIX_BIN:-false} --version 2>/dev/null || true)"
 
 if [[ "$nix_version" != *"Determinate Nix"* ]]; then
@@ -61,6 +66,10 @@ if [[ "$nix_version" != *"Determinate Nix"* ]]; then
     msg "Installing Determinate Nix"
   fi
 
+  if ! command -v trash >/dev/null 2>&1; then
+    err "The installer needs trash to clean up its temporary download"
+    exit 1
+  fi
   tmpdir="$(mktemp -d)"
   trap 'trash "$tmpdir"' EXIT
   pkg="$tmpdir/Determinate.pkg"
@@ -83,13 +92,7 @@ if [[ "$nix_version" != *"Determinate Nix"* ]]; then
   sudo installer -verboseR -pkg "$pkg" -target /
 fi
 
-if [[ -x /nix/var/nix/profiles/default/bin/nix ]]; then
-  NIX_BIN="/nix/var/nix/profiles/default/bin/nix"
-elif command -v nix >/dev/null 2>&1; then
-  NIX_BIN="$(command -v nix)"
-else
-  NIX_BIN=""
-fi
+NIX_BIN="$(find_nix profile)"
 
 if [[ -z "$NIX_BIN" ]]; then
   err "Determinate Nix was installed, but 'nix' is not available"

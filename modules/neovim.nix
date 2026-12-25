@@ -1,5 +1,6 @@
 {
   config,
+  repoRoot,
   editors,
   ...
 }:
@@ -11,7 +12,7 @@
 
   # zg updates both the word list and its compiled dictionary.
   xdg.dataFile."nvim/spell".source =
-    config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/nix-config/config/nvim/spell";
+    config.lib.file.mkOutOfStoreSymlink "${repoRoot}/config/nvim/spell";
 
   home.packages = [ editors.neovim ];
 }

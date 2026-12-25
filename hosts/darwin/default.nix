@@ -7,6 +7,11 @@
 
 let
   theme = import ../../theme.nix;
+  asUser = pkgs.writeShellScript "run-as-primary-user" ''
+    set -eu
+    user=${lib.escapeShellArg config.system.primaryUser}
+    exec /bin/launchctl asuser "$(id -u "$user")" /usr/bin/sudo --user="$user" -- "$@"
+  '';
 in
 
 {
@@ -130,28 +135,20 @@ in
     activationScripts.preActivation.text = lib.optionalString theme.isLight ''
       # A null nix-darwin default means "do not manage", so remove the
       # dark-only preferences before the normal defaults phase restarts Dock.
-      _uid=$(id -u ${config.system.primaryUser})
-      if [ -n "$_uid" ]; then
-        launchctl asuser "$_uid" sudo --user=${config.system.primaryUser} -- \
-          defaults delete NSGlobalDomain AppleInterfaceStyle || true
-        launchctl asuser "$_uid" sudo --user=${config.system.primaryUser} -- \
-          defaults delete NSGlobalDomain AppleIconAppearanceTheme || true
-      fi
+      for key in AppleInterfaceStyle AppleIconAppearanceTheme; do
+        if ${asUser} defaults read NSGlobalDomain "$key" >/dev/null 2>&1; then
+          ${asUser} defaults delete NSGlobalDomain "$key" || echo "Could not clear $key" >&2
+        fi
+      done
     '';
 
     activationScripts.postActivation.text = ''
-      _uid=$(id -u ${config.system.primaryUser})
-      if [ -n "$_uid" ]; then
-        # AppleInterfaceStyle otherwise requires logout/login before the live
-        # desktop adopts the persisted value.
-        launchctl asuser "$_uid" sudo --user=${config.system.primaryUser} -- \
-          /usr/bin/osascript -e \
-            'tell application "System Events" to tell appearance preferences to set dark mode to ${
-              if theme.isDark then "true" else "false"
-            }' || true
-        launchctl asuser "$_uid" sudo --user=${config.system.primaryUser} -- \
-          /System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings -u || true
-      fi
+      # Apply the persisted appearance to the live desktop without logging out.
+      ${asUser} /usr/bin/osascript -e \
+        'tell application "System Events" to tell appearance preferences to set dark mode to ${lib.boolToString theme.isDark}' \
+        || echo "Could not apply the desktop appearance" >&2
+      ${asUser} /System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings -u \
+        || echo "Could not refresh desktop settings" >&2
     '';
   };
 

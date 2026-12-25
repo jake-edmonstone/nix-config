@@ -8,8 +8,14 @@
 
 let
   nu = lib.getExe config.programs.nushell.package;
-  publishPath = lib.makeBinPath [ config.programs.git.package pkgs.typst ];
-  assignmentPath = lib.makeBinPath [ editors.neovim pkgs.coreutils ];
+  publishPath = lib.makeBinPath [
+    config.programs.git.package
+    pkgs.typst
+  ];
+  assignmentPath = lib.makeBinPath [
+    editors.neovim
+    pkgs.coreutils
+  ];
 in
 {
   home.packages = [

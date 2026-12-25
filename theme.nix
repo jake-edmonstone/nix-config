@@ -1,14 +1,21 @@
 let
   mode = "dark"; # "light" or "dark"
 
-  channels = lib: hex: map
-    (i: lib.trivial.fromHexString (builtins.substring i 2 hex))
-    [ 1 3 5 ];
+  channels =
+    lib: hex:
+    map (i: lib.trivial.fromHexString (builtins.substring i 2 hex)) [
+      1
+      3
+      5
+    ];
 
   # Round to five decimal places without relying on Nix's float formatting.
-  normalized = lib: value:
-    if value == 255 then "1.00000"
-    else "0." + lib.fixedWidthNumber 5 (builtins.div (value * 100000 + 127) 255);
+  normalized =
+    lib: value:
+    if value == 255 then
+      "1.00000"
+    else
+      "0." + lib.fixedWidthNumber 5 (builtins.div (value * 100000 + 127) 255);
 
   palettes = {
     dark = {
@@ -62,5 +69,4 @@ in
   isLight = mode == "light";
   toRGB = lib: hex: lib.concatMapStringsSep ";" toString (channels lib hex);
   toNormalizedRGB = lib: hex: lib.concatMapStringsSep " " (normalized lib) (channels lib hex);
-  noHash = color: builtins.substring 1 6 color;
 }

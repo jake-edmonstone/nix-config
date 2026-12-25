@@ -49,46 +49,54 @@
     let
       overlays = [
         codex-cli.overlays.default
-        (import ./modules/nushell-overlay.nix)
+        (import ./packages/nushell.nix)
       ];
       # `nix fmt` — RFC 166 formatter wrapped in treefmt so `nix fmt .` works
       # without the "passing directories is deprecated" warning current nix emits
       # for bare pkgs.nixfmt as a formatter. nixfmt-tree is the documented
       # zero-setup wrapper for exactly this case.
       formatterFor = system: nixpkgs.legacyPackages.${system}.nixfmt-tree;
-      editorsFor = pkgs: import ./modules/neovim-packages.nix { inherit pkgs nixvim; };
+      system = "aarch64-darwin";
+      host = "Jakes-MacBook";
+      darwin = self.darwinConfigurations.${host};
+      editors = import ./packages/neovim {
+        inherit (darwin) pkgs;
+        inherit nixvim;
+      };
     in
     {
 
-      formatter.aarch64-darwin = formatterFor "aarch64-darwin";
+      formatter.${system} = formatterFor system;
       formatter.x86_64-linux = formatterFor "x86_64-linux";
 
       # Bootstrap with the CLI from the same locked nix-darwin input.
-      packages.aarch64-darwin.darwin-rebuild = nix-darwin.packages.aarch64-darwin.darwin-rebuild;
-      packages.aarch64-darwin.nvim = (editorsFor nixpkgs.legacyPackages.aarch64-darwin).neovim;
-      packages.aarch64-darwin.nvim-unoptimized = (editorsFor nixpkgs.legacyPackages.aarch64-darwin).neovim-unoptimized;
-      checks.aarch64-darwin = import ./tests {
-        system = self.darwinConfigurations.Jakes-MacBook;
-        pkgs = self.darwinConfigurations.Jakes-MacBook.pkgs;
-        nvim = (editorsFor nixpkgs.legacyPackages.aarch64-darwin).neovim;
+      packages.${system} = {
+        inherit (nix-darwin.packages.${system}) darwin-rebuild;
+        nvim = editors.neovim;
+        nvim-unoptimized = editors.neovim-unoptimized;
+      };
+      checks.${system} = import ./tests {
+        system = darwin;
+        inherit (darwin) pkgs;
+        nvim = editors.neovim;
       };
 
-      darwinConfigurations."Jakes-MacBook" = nix-darwin.lib.darwinSystem {
+      darwinConfigurations.${host} = nix-darwin.lib.darwinSystem {
         modules = [
           ./hosts/darwin
           determinate.darwinModules.default
           nix-homebrew.darwinModules.nix-homebrew
           home-manager.darwinModules.home-manager
           { nixpkgs.overlays = overlays; }
-          ({ pkgs, ... }: {
+          {
             home-manager = {
               useGlobalPkgs = true;
-              extraSpecialArgs.editors = editorsFor pkgs;
+              extraSpecialArgs = { inherit editors; };
               useUserPackages = true;
               backupFileExtension = "bak";
               users.jbedm = import ./home/darwin.nix;
             };
-          })
+          }
         ];
       };
     };

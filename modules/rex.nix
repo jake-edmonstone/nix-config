@@ -28,22 +28,31 @@ let
   '';
 in
 {
-  xdg.configFile."rex/init.lua".source = ../config/rex/init.lua;
-  xdg.configFile."rex/dashboard.lua".source = ../config/rex/dashboard.lua;
-  xdg.configFile."rex/quick_terminal.lua".source = ../config/rex/quick_terminal.lua;
-  xdg.configFile."rex/tracker.lua".source = ../config/rex/tracker.lua;
-  xdg.configFile."rex/time_data.lua".source = ../config/rex/time_data.lua;
-  xdg.configFile."rex/time_config.lua".text = ''
-    return {
-      timew = "${lib.getExe' pkgs.timewarrior "timew"}",
-      purple = "${theme.palette.purple}",
-      green = "${theme.palette.green}",
-      comment = "${theme.palette.comment}",
-      red = "${theme.palette.red}",
-    }
-  '';
-  xdg.configFile."rex/themes/Dracula".text = themeFile theme.palettes.dark;
-  xdg.configFile."rex/themes/Catppuccin Latte".text = themeFile theme.palettes.light;
+  xdg.configFile =
+    lib.genAttrs
+      [
+        "rex/init.lua"
+        "rex/dashboard.lua"
+        "rex/quick_terminal.lua"
+        "rex/tracker.lua"
+        "rex/time_data.lua"
+      ]
+      (name: {
+        source = ../config + "/${name}";
+      })
+    // {
+      "rex/time_config.lua".text = ''
+        return {
+          timew = "${lib.getExe' pkgs.timewarrior "timew"}",
+          purple = "${theme.palette.purple}",
+          green = "${theme.palette.green}",
+          comment = "${theme.palette.comment}",
+          red = "${theme.palette.red}",
+        }
+      '';
+      "rex/themes/Dracula".text = themeFile theme.palettes.dark;
+      "rex/themes/Catppuccin Latte".text = themeFile theme.palettes.light;
+    };
 
   programs.nushell.extraEnv = ''
     if ($env.REX_BIN_DIR? | is-not-empty) {
