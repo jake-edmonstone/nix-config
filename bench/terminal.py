@@ -9,7 +9,7 @@ import subprocess
 import tempfile
 import time
 
-import bench_nvim as bench
+from nvim import run as bench
 
 
 def local(base, binary, variant, file):
@@ -30,7 +30,7 @@ def local(base, binary, variant, file):
         cmd.append("--clean")
     if variant.endswith("headless") or variant == "queries":
         cmd.append("--headless")
-    cmd.extend(["--cmd", "lua dofile(vim.env.BENCH_DIR .. '/bench_driver.lua')"])
+    cmd.extend(["--cmd", "lua dofile(vim.env.BENCH_DIR .. '/driver.lua')"])
     if file:
         cmd.append(file)
     env["BENCH_START"] = str(time.time_ns() // 1000)
@@ -73,11 +73,7 @@ def main():
     if args.queries:
         modes = ["queries"]
     for mode in modes:
-        if mode in ("clean", "nvim"):
-            bench.prepare(root, mode)
-        else:
-            (root / mode).mkdir()
-            bench.fixture(root / mode / "project")
+        bench.prepare(root, mode)
     data = dict(binary=os.path.realpath(binary), modes=modes, runs=[])
     rng = random.Random(41)
     for file in ([""] if args.queries else ["", "main.lua", "test.cpp"]):

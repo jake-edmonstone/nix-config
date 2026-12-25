@@ -14,7 +14,7 @@ import traceback
 import tty
 from pathlib import Path
 
-from bench_nvim import SIZE, fixture, report
+from run import SIZE, fixture, report
 
 REX = ["rex", "--autostart=false", "session"]
 ACK = b"\x1b[0n"

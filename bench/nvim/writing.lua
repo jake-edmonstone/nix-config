@@ -28,7 +28,7 @@ return function(b)
     plugin.setup({
       debug = true,
       get_root = function() return vim.uv.cwd() end,
-      open_cmd = "python -B " .. vim.fn.shellescape(vim.env.BENCH_DIR .. "/bench_preview.py") .. " %s",
+      open_cmd = "python -B " .. vim.fn.shellescape(vim.env.BENCH_DIR .. "/preview.py") .. " %s",
       follow_cursor = preview == "follow",
       dependencies_bin = { tinymist = "tinymist", websocat = "websocat" },
     })

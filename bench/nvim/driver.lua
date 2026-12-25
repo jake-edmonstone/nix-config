@@ -51,7 +51,7 @@ local function run()
     b.record("ready." .. probe .. "." .. env.BENCH_DELAY, ok and 1 or 0)
     api.nvim_input("<Esc>")
   elseif env.BENCH_SUITE ~= "startup" then
-    dofile(env.BENCH_DIR .. "/bench_" .. env.BENCH_SUITE .. ".lua")(b)
+    dofile(env.BENCH_DIR .. "/" .. env.BENCH_SUITE .. ".lua")(b)
   end
 end
 

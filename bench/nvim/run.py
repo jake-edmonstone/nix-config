@@ -20,9 +20,10 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parent
+ROOT = HERE.parent.parent
 SUITES = ("startup", "editing", "navigation", "language", "custom", "readiness")
 PROBES = {"pairs": b"i(", "files": b" e", "clue": b" "}
+# test.cpp deliberately uses BufNewFile. main.ts has no packaged parser or language server.
 FILES = ("", ".", "main.lua", "flake.nix", "main.typ", "main.py", "main.cpp",
          "main.md", "main.html", "main.ts", "test.cpp", "Main.lean", "large.lua", "multi")
 SIZE = (38, 132)
@@ -93,11 +94,6 @@ def prepare(root, mode):
     base = root / mode
     base.mkdir()
     fixture(base / "project")
-    if mode == "clean":
-        return
-    name = "nvim" if mode == "baseline" else mode
-    cfg = base / "config" / name
-    shutil.copytree(ROOT / "config" / name, cfg)
 
 
 def trial(base, suite, file, n, cold, binary=None, profile=False, probe=None, delay=0, pre_cmd=None):
@@ -130,7 +126,7 @@ def trial(base, suite, file, n, cold, binary=None, profile=False, probe=None, de
         cmd.extend(["-R", "--cmd", "set nomodeline"])
     if pre_cmd:
         cmd.extend(["--cmd", pre_cmd])
-    cmd += ["-n", "-i", "NONE", "--cmd", "lua dofile(vim.env.BENCH_DIR .. '/bench_driver.lua')"]
+    cmd += ["-n", "-i", "NONE", "--cmd", "lua dofile(vim.env.BENCH_DIR .. '/driver.lua')"]
     cmd += ["main.lua", "main.typ", "main.md"] if file == "multi" else ([file] if file else [])
     master, slave = pty.openpty()
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", *SIZE, 0, 0))
@@ -206,6 +202,36 @@ def trial(base, suite, file, n, cold, binary=None, profile=False, probe=None, de
     return result
 
 
+def launch_orders(modes, rounds, rng, warmup=False):
+    if warmup:
+        yield False, rng.sample(modes, len(modes))
+    # Randomize each two-round block, then reverse it to balance launch position.
+    for i in range(0, rounds, 2):
+        order = rng.sample(modes, len(modes))
+        yield True, order
+        if i + 1 < rounds:
+            yield True, order[::-1]
+
+
+def paired_deltas(rows, reference):
+    # One vote per complete round, even if a trial records many keystrokes.
+    pairs = {}
+    for row in rows:
+        if "round" not in row:
+            continue
+        pair = pairs.setdefault(row["round"], {})
+        pair[row["mode"]] = row["metrics"]
+    deltas = {}
+    for pair in pairs.values():
+        before, after = pair.get(reference, {}), pair.get("nvim", {})
+        for key in before.keys() & after.keys():
+            if not before[key] or not after[key] or key.startswith("ready.") or key.endswith(".visible_ratio"):
+                continue
+            delta = statistics.median(after[key]) - statistics.median(before[key])
+            deltas.setdefault(key, []).append(delta)
+    return deltas
+
+
 def report(data, previous):
     groups = {}
     for label, doc in (("before", previous), ("", data)):
@@ -216,7 +242,13 @@ def report(data, previous):
             for key, values in row["metrics"].items():
                 groups.setdefault(key, {}).setdefault(label or mode, []).extend(values)
     modes = (["before"] if previous else []) + list(data["modes"])
-    print("median / p95 (ms unless labeled)".ljust(40), *(m.rjust(17) for m in modes))
+    reference = "baseline" if "baseline" in data["modes"] else "clean"
+    deltas = paired_deltas(data["runs"], reference)
+    columns = modes.copy()
+    if deltas:
+        print(f"Paired median = nvim minus {reference} (complete rounds in parentheses)")
+        columns.append("paired median (n)")
+    print("median / p95 (ms unless labeled)".ljust(40), *(m.rjust(17) for m in columns))
     for key, g in sorted(groups.items()):
         cells = []
         for mode in modes:
@@ -225,6 +257,9 @@ def report(data, previous):
                 cells.append(f"{sum(v)}/{len(v)} passed")
             else:
                 cells.append(f"{statistics.median(v):.3f}/{v[math.ceil(.95*len(v))-1]:.3f}" if v else "-")
+        if deltas:
+            values = deltas.get(key, [])
+            cells.append(f"{statistics.median(values):+.3f} ({len(values)})" if len(values) >= 2 else "-")
         print(key.ljust(40), *(s.rjust(17) for s in cells))
 
 
@@ -232,6 +267,9 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--suite", choices=(*SUITES, "stress", "reuse", "writing", "styles", "scale", "brackets", "bars", "churn"))
     p.add_argument("--quick", action="store_true")
+    p.add_argument("--cold", action="store_true",
+                   help="run startup with a fresh XDG cache per launch (OS disk cache is unchanged)")
+    p.add_argument("--seed", type=int, help="replay a recorded launch order")
     p.add_argument("--runs", type=int)
     p.add_argument("--compare", type=Path)
     p.add_argument("--output", type=Path)
@@ -242,6 +280,14 @@ def main():
     p.add_argument("--files", nargs="+", help="fixture names or existing Typst paths for styles")
     p.add_argument("--profile", action="store_true")
     args = p.parse_args()
+    if args.cold:
+        if args.suite not in (None, "startup"):
+            p.error("--cold only applies to startup")
+        args.suite = "startup"
+    if args.modes and len(set(args.modes)) != len(args.modes):
+        p.error("each mode can only be specified once")
+    if args.seed is None:
+        args.seed = random.getrandbits(32)
     if args.suite in ("stress", "reuse", "writing", "scale", "bars", "churn") and not (args.against or args.binary or args.pre_cmd):
         args.modes = args.modes or ["nvim"]
     ab = args.against or args.binary or args.pre_cmd
@@ -281,6 +327,7 @@ def main():
     root = Path(tempfile.mkdtemp(prefix="nvim-bench-", dir="/tmp"))
     output = args.output or root / "results.json"
     print("Workspace:", root, "Report:", output, flush=True)
+    print("Launch seed:", args.seed, flush=True)
     for mode in args.modes:
         prepare(root, mode)
         if args.suite in ("writing", "scale", "churn"):
@@ -290,8 +337,9 @@ def main():
                 nvim_path=os.path.realpath(args.binary or baseline) if args.binary or baseline else None,
                 revision=subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
                 against=args.against, baseline=baseline, binary=args.binary, pre_cmd=args.pre_cmd,
-                profile=args.profile, runs=[], errors=[])
-    rng = random.Random(13)
+                profile=args.profile, cold=args.cold, seed=args.seed, runs=[], errors=[])
+    rng = random.Random(args.seed)
+    round_id = 0
     for suite in ([args.suite] if args.suite else SUITES):
         files = (FILES[:5] if args.quick else FILES) if suite == "startup" else ("main.lua",)
         if suite == "stress":
@@ -311,23 +359,32 @@ def main():
             if file == "Main.lean" and not LEAN:
                 print("Skipping Lean: no local toolchain")
                 continue
-            print(suite, probe or file, delay if probe else "", flush=True)
+            print(suite, probe or file or "empty", delay if probe else "", flush=True)
             rounds = args.runs or ((4 if args.quick else 16) if suite == "startup" else (1 if args.quick else 3))
-            for i in range(rounds):
-                for mode in rng.sample(args.modes, len(args.modes)):
-                    if probe and mode not in ("nvim", "baseline"):
-                        continue
+            active = [m for m in args.modes if not probe or m != "clean"]
+            if not active:
+                continue
+            # Prime the shared cache once per mode. Discard this launch so
+            # startup.* never includes a cache miss from the first invocation.
+            warmup = suite == "startup" and not args.cold
+            for measured, order in launch_orders(active, rounds, rng, warmup):
+                if measured:
+                    round_id += 1
+                for position, mode in enumerate(order, 1):
                     try:
                         row = trial(root / mode, suite, file, 5 if args.quick else 30,
-                                    suite == "startup" and i == 0,
-                                    binaries.get(mode),
+                                    args.cold, binaries.get(mode),
                                     args.profile and suite == "startup", probe, delay,
                                     args.pre_cmd if mode == "nvim" else None)
-                        data["runs"].append(dict(mode=mode, suite=suite, **row))
+                        if not measured:
+                            continue
+                        data["runs"].append(dict(mode=mode, suite=suite, round=round_id,
+                                                 position=position, file=file, **row))
                         if row["skipped"]:
                             print(mode, row["skipped"], flush=True)
                     except Exception as e:
-                        error = f"{mode} {suite} {file}: {str(e)[-600:]}"
+                        phase = f"round {round_id}" if measured else "warmup"
+                        error = f"{phase} {mode} {suite} {file}: {str(e)[-600:]}"
                         print(error, flush=True)
                         data["errors"].append(error)
                         continue
