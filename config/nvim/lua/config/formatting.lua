@@ -11,14 +11,10 @@ conform.setup({
     typst = { "typstyle", lsp_format = "prefer" },
   },
   format_on_save = function(buf)
-    if not vim.g.disable_autoformat and not vim.b[buf].disable_autoformat then
-      return { timeout_ms = 1500 }
-    end
+    if not vim.g.disable_autoformat and not vim.b[buf].disable_autoformat then return { timeout_ms = 1500 } end
   end,
 })
-vim.keymap.set({ "n", "x" }, "<leader>cf", function()
-  conform.format()
-end, { desc = "Format" })
+vim.keymap.set({ "n", "x" }, "<leader>cf", function() conform.format() end, { desc = "Format" })
 for lhs, scope in pairs({ uf = vim.g, uF = vim.b }) do
   vim.keymap.set("n", "<leader>" .. lhs, function()
     scope.disable_autoformat = not scope.disable_autoformat

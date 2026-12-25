@@ -25,14 +25,10 @@ vim.api.nvim_create_autocmd("User", {
 })
 
 vim.keymap.set("n", "<leader>e", function()
-  if files.close() then
-    return
-  end
+  if files.close() then return end
   local path = vim.api.nvim_buf_get_name(0)
   files.open(vim.uv.fs_stat(path) and path or vim.uv.cwd(), true)
 end, { desc = "Files at current file" })
 vim.keymap.set("n", "<leader>E", function()
-  if not files.close() then
-    files.open(vim.uv.cwd(), true)
-  end
+  if not files.close() then files.open(vim.uv.cwd(), true) end
 end, { desc = "Files at cwd" })

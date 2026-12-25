@@ -1,6 +1,4 @@
-local function map(key, rhs, desc, modes)
-  vim.keymap.set(modes or "n", key, rhs, { desc = desc, silent = true })
-end
+local function map(key, rhs, desc, modes) vim.keymap.set(modes or "n", key, rhs, { desc = desc, silent = true }) end
 
 -- move cursor back after yank in visual mode
 vim.keymap.set("x", "y", "ygv<Esc>", { silent = true, desc = "Yank without moving cursor" })
@@ -8,15 +6,21 @@ vim.keymap.set("x", "y", "ygv<Esc>", { silent = true, desc = "Yank without movin
 -- Discard by default, but honor explicit registers like "ax and "bciw.
 for _, key in ipairs({ "c", "C", "x", "X" }) do
   local modes = key:lower() == "c" and { "n", "x" } or "n"
-  vim.keymap.set(modes, key, function()
-    return vim.v.register == '"' and '"_' .. key or key
-  end, { expr = true, silent = true })
+  vim.keymap.set(
+    modes,
+    key,
+    function() return vim.v.register == '"' and '"_' .. key or key end,
+    { expr = true, silent = true }
+  )
 end
 
 for _, key in ipairs({ "j", "k" }) do
-  vim.keymap.set({ "n", "x" }, key, function()
-    return vim.v.count == 0 and "g" .. key or key
-  end, { expr = true, silent = true })
+  vim.keymap.set(
+    { "n", "x" },
+    key,
+    function() return vim.v.count == 0 and "g" .. key or key end,
+    { expr = true, silent = true }
+  )
 end
 
 -- Spell fix: single key, replaces ZZ/ZQ which are redundant with :w/:q
@@ -52,20 +56,26 @@ local function location_options(cwd, source_buf)
 end
 
 map_search("<leader>sg", function() pick.builtin.grep_live(nil, location_options()) end, "Grep")
-map_search("<leader>sF", function()
-  pick.builtin.grep_live(nil, location_options(vim.fs.dirname(vim.api.nvim_buf_get_name(0))))
-end, "Search current file directory")
-map("<leader>sw", function()
-  pick.builtin.grep({ pattern = vim.fn.expand("<cword>"), method = "plain" }, location_options())
-end, "Grep word")
+map_search(
+  "<leader>sF",
+  function() pick.builtin.grep_live(nil, location_options(vim.fs.dirname(vim.api.nvim_buf_get_name(0)))) end,
+  "Search current file directory"
+)
+map(
+  "<leader>sw",
+  function() pick.builtin.grep({ pattern = vim.fn.expand("<cword>"), method = "plain" }, location_options()) end,
+  "Grep word"
+)
 map("<leader>fb", pick.builtin.buffers, "Buffers")
 map("<leader>fr", extra.visit_paths, "Visited files (cwd)")
 map("<leader>fR", function() extra.visit_paths({ cwd = "" }) end, "Visited files (all)")
 map("<leader>sh", pick.builtin.help, "Help")
 map("<leader>sk", extra.keymaps, "Keymaps")
-map("<leader>sb", function()
-  extra.buf_lines({ scope = "current" }, location_options(nil, vim.api.nvim_get_current_buf()))
-end, "Buffer lines")
+map(
+  "<leader>sb",
+  function() extra.buf_lines({ scope = "current" }, location_options(nil, vim.api.nvim_get_current_buf())) end,
+  "Buffer lines"
+)
 map("<leader>sr", pick.builtin.resume, "Resume picker")
 map("<leader>sd", function() extra.diagnostic({ scope = "current" }) end, "Buffer diagnostics")
 map("<leader>sD", extra.diagnostic, "All diagnostics")
@@ -79,67 +89,57 @@ map("<leader>gd", function()
   extra.git_hunks(nil, { source = { match = render.hunk_match(), show = render.hunks, preview = render.preview } })
 end, "Unstaged Git hunks")
 map("<leader>gc", extra.git_commits, "Git commits")
-map("<leader>gf", function()
-  extra.git_commits({ path = vim.api.nvim_buf_get_name(0) })
-end, "File history")
+map("<leader>gf", function() extra.git_commits({ path = vim.api.nvim_buf_get_name(0) }) end, "File history")
 map("<leader>gb", extra.git_branches, "Git branches")
-map("<leader>go", function()
-  MiniDiff.toggle_overlay(0)
-end, "Diff overlay")
+map("<leader>go", function() MiniDiff.toggle_overlay(0) end, "Diff overlay")
 map("<leader>uh", function()
   local filter = { bufnr = 0 }
   vim.lsp.inlay_hint.enable(not vim.lsp.inlay_hint.is_enabled(filter), filter)
 end, "Toggle inlay hints")
-map("<leader>ud", function()
-  vim.diagnostic.enable(not vim.diagnostic.is_enabled())
-end, "Toggle diagnostics")
+map("<leader>ud", function() vim.diagnostic.enable(not vim.diagnostic.is_enabled()) end, "Toggle diagnostics")
 map("<leader>us", "<cmd>setlocal spell!<cr>", "Toggle spelling")
 map("<leader>uw", "<cmd>setlocal wrap!<cr>", "Toggle wrap")
 map("<leader>uL", "<cmd>setlocal relativenumber!<cr>", "Toggle relative numbers")
-map("<leader>uG", function()
-  MiniDiff.toggle(0)
-end, "Toggle buffer diff")
-map("<leader>bd", function()
-  require("mini.bufremove").delete()
-end, "Delete buffer")
+map("<leader>uG", function() MiniDiff.toggle(0) end, "Toggle buffer diff")
+map("<leader>bd", function() require("mini.bufremove").delete() end, "Delete buffer")
 map("<leader>bo", function()
   local current = vim.api.nvim_get_current_buf()
   for _, buf in ipairs(vim.fn.getbufinfo({ buflisted = 1 })) do
-    if buf.bufnr ~= current and buf.changed == 0 then
-      require("mini.bufremove").delete(buf.bufnr)
-    end
+    if buf.bufnr ~= current and buf.changed == 0 then require("mini.bufremove").delete(buf.bufnr) end
   end
 end, "Delete other buffers")
 map("<Esc>", "<cmd>nohlsearch<cr><Esc>", "Clear search")
 -- Overlay native motions only while a supporting client is attached.
+local function picker(scope, method)
+  return {
+    method = method,
+    desc = "LSP " .. scope:gsub("_", " "),
+    open = function()
+      local opts = not scope:find("symbol") and location_options() or nil
+      extra.lsp({ scope = scope }, opts)
+    end,
+  }
+end
 local lsp_pickers = {
-  gd = { "definition", "textDocument/definition" },
-  gD = { "declaration", "textDocument/declaration" },
-  gO = { "document_symbol", "textDocument/documentSymbol" },
-  grr = { "references", "textDocument/references" },
-  gri = { "implementation", "textDocument/implementation" },
-  grt = { "type_definition", "textDocument/typeDefinition" },
-  ["<leader>sS"] = { "workspace_symbol_live", "workspace/symbol" },
+  gd = picker("definition", "textDocument/definition"),
+  gD = picker("declaration", "textDocument/declaration"),
+  gO = picker("document_symbol", "textDocument/documentSymbol"),
+  grr = picker("references", "textDocument/references"),
+  gri = picker("implementation", "textDocument/implementation"),
+  grt = picker("type_definition", "textDocument/typeDefinition"),
+  ["<leader>sS"] = picker("workspace_symbol_live", "workspace/symbol"),
 }
 vim.api.nvim_create_autocmd({ "LspAttach", "LspDetach" }, {
   group = vim.api.nvim_create_augroup("LspPickers", { clear = true }),
   callback = function(ev)
-    local clients = vim.lsp.get_clients({ bufnr = ev.buf })
-    local departing = ev.event == "LspDetach" and ev.data.client_id
+    local clients = require("util.lsp_clients")(ev)
     vim.api.nvim_buf_call(ev.buf, function()
       for key, spec in pairs(lsp_pickers) do
-        local scope, method = unpack(spec)
-        local supported = vim.iter(clients):any(function(client)
-          return client.id ~= departing and client:supports_method(method, ev.buf)
-        end)
+        local supported = vim.iter(clients):any(function(client) return client:supports_method(spec.method, ev.buf) end)
         local current = vim.fn.maparg(key, "n", false, true)
-        local desc = "LSP " .. scope:gsub("_", " ")
         if supported and current.buffer ~= 1 then
-          vim.keymap.set("n", key, function()
-            local opts = not scope:find("symbol") and location_options() or nil
-            extra.lsp({ scope = scope }, opts)
-          end, { buffer = ev.buf, desc = desc })
-        elseif not supported and current.buffer == 1 and current.desc == desc then
+          vim.keymap.set("n", key, spec.open, { buffer = ev.buf, desc = spec.desc })
+        elseif not supported and current.buffer == 1 and current.callback == spec.open then
           vim.keymap.del("n", key, { buffer = ev.buf })
         end
       end
@@ -147,10 +147,6 @@ vim.api.nvim_create_autocmd({ "LspAttach", "LspDetach" }, {
   end,
 })
 for k, context in pairs({ i = "", c = "@cursor: ", b = "@buffer: ", d = "@diagnostic" }) do
-  map("<leader>a" .. k, function()
-    require("util.prompt").ask(context)
-  end, "Prompt " .. context)
+  map("<leader>a" .. k, function() require("util.prompt").ask(context) end, "Prompt " .. context)
 end
-map("<leader>ai", function()
-  require("util.prompt").ask("@selection: ")
-end, "Prompt about selection", "x")
+map("<leader>ai", function() require("util.prompt").ask("@selection: ") end, "Prompt about selection", "x")

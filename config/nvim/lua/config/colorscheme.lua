@@ -53,13 +53,15 @@ else
     transparent_background = true,
     float = { transparent = true },
     highlight_overrides = {
-      latte = function()
-        return overrides
-      end,
+      latte = function() return overrides end,
     },
   })
 end
 local function apply_highlights()
+  vim.api.nvim_set_hl(0, "PromptFloat", { bg = palette.background })
+  vim.api.nvim_set_hl(0, "PromptFloatBorder", { fg = palette.purple, bg = palette.background })
+  vim.api.nvim_set_hl(0, "PromptFloatTitle", { fg = palette.background, bg = palette.purple, bold = true })
+  vim.api.nvim_set_hl(0, "PromptFloatPlaceholder", { fg = palette.purple, bold = true })
   for _, group in ipairs({ "DiffAdd", "DiffDelete" }) do
     local color = vim.api.nvim_get_hl(0, { name = group, link = false })
     vim.api.nvim_set_hl(0, "Picker" .. group, { bg = color.bg })

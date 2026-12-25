@@ -34,9 +34,7 @@ end)
 -- Disable logging once the first client attaches.
 vim.api.nvim_create_autocmd("LspAttach", {
   once = true,
-  callback = function()
-    vim.lsp.log.set_level("off")
-  end,
+  callback = function() vim.lsp.log.set_level("off") end,
 })
 
 vim.api.nvim_create_autocmd("LspProgress", {

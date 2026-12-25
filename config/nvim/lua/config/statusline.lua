@@ -1,11 +1,10 @@
 -- Cache names outside the redraw path.
 vim.api.nvim_create_autocmd({ "LspAttach", "LspDetach" }, {
+  group = vim.api.nvim_create_augroup("LspStatusline", { clear = true }),
   callback = function(ev)
     local names = {}
-    for _, client in ipairs(vim.lsp.get_clients({ bufnr = ev.buf })) do
-      if ev.event == "LspAttach" or client.id ~= ev.data.client_id then
-        names[#names + 1] = client.name
-      end
+    for _, client in ipairs(require("util.lsp_clients")(ev)) do
+      names[#names + 1] = client.name
     end
     vim.b[ev.buf].statusline_servers = #names > 0 and "󰒋 " .. table.concat(names, ", ") or nil
   end,
@@ -19,9 +18,12 @@ local count_hl = {
 }
 
 local function color_counts(section)
-  return (section:gsub("([+~%-])(%d+)", function(sign, count)
-    return "%#" .. count_hl[sign] .. "#" .. sign .. count .. "%#StatuslinePath#"
-  end))
+  return (
+    section:gsub(
+      "([+~%-])(%d+)",
+      function(sign, count) return "%#" .. count_hl[sign] .. "#" .. sign .. count .. "%#StatuslinePath#" end
+    )
+  )
 end
 
 sl.setup({
@@ -31,7 +33,8 @@ sl.setup({
       local accent = hl:gsub("MiniStatuslineMode", "StatuslineAccent")
       local diff = sl.section_diff({ trunc_width = 75 })
       local dir = vim.fn.bufname():match("^.*/") or ""
-      local path = dir:gsub("%%", "%%%%") .. (vim.bo.modified and "%#StatuslineModified#%t ●" or "%#StatuslineFilename#%t")
+      local path = dir:gsub("%%", "%%%%")
+        .. (vim.bo.modified and "%#StatuslineModified#%t ●" or "%#StatuslineFilename#%t")
       local branch = (vim.b.minigit_summary or {}).head_name
       local git = branch and branch ~= "" and not sl.is_truncated(75) and " " .. branch:gsub("%%", "%%%%") or ""
       local icon, icon_hl = MiniIcons.get("filetype", vim.bo.filetype)

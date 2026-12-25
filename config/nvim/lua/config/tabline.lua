@@ -21,22 +21,17 @@ tabs.setup({
     local modified = vim.bo[buf].modified
     if modified then label = label .. " ●" end
     local badges = vim.b[buf].tabline_badges
-    if badges and badges ~= "" and vim.diagnostic.is_enabled({ bufnr = buf }) then
-      label = label .. badges
-    end
+    if badges and badges ~= "" and vim.diagnostic.is_enabled({ bufnr = buf }) then label = label .. badges end
     return marker .. " " .. icon .. " " .. label .. (modified and " " or "   ")
   end,
 })
 
 -- Mini escapes labels, so add highlights after it truncates the tabs.
-local M = {}
-function M.tabline()
-  icons = {}
-  local line = tabs.make_tabline_string()
+local function decorate(line, tabs_by_id)
   local prefix = "(%%#MiniTabline%a+#)(%%(%d+)@MiniTablineSwitchBuffer@)([^%% ]+) ([^%% ]+) "
   line = line:gsub(prefix, function(style, click, id, marker, icon)
-    local tab = icons[tonumber(id)]
-    if marker ~= tab.marker or icon ~= tab.icon then return nil end
+    local tab = tabs_by_id[tonumber(id)]
+    if not tab or marker ~= tab.marker or icon ~= tab.icon then return nil end
     local indicator = marker == "▎" and "%#TablineIndicator#" or "%#TablineSeparator#"
     return click .. indicator .. marker .. style .. " %#" .. tab.hl .. "#" .. icon .. style .. " "
   end)
@@ -44,12 +39,18 @@ function M.tabline()
   -- Shield literal %% from the format parser. Filenames cannot contain NUL.
   line = line:gsub("%%%%", "\0")
   line = line:gsub("(%%#MiniTabline%a+#)([^%%]*)", function(style, label)
-    return style .. label:gsub(" (%S+) (%d+)", function(icon, count)
-      local hl = icon == "" and "DiagnosticError" or icon == "" and "DiagnosticWarn"
-      if hl then return " %#" .. hl .. "#" .. icon .. " " .. count .. style end
-    end)
+    return style
+      .. label:gsub(" (%S+) (%d+)", function(icon, count)
+        local hl = icon == "" and "DiagnosticError" or icon == "" and "DiagnosticWarn"
+        if hl then return " %#" .. hl .. "#" .. icon .. " " .. count .. style end
+      end)
   end)
   return (line:gsub("%z", "%%%%"))
+end
+local M = {}
+function M.tabline()
+  icons = {}
+  return decorate(tabs.make_tabline_string(), icons)
 end
 vim.o.tabline = "%!v:lua.require'config.tabline'.tabline()"
 
@@ -68,9 +69,7 @@ local function visibility()
       seen = true
     end
   end
-  if vim.o.showtabline ~= show then
-    vim.o.showtabline = show
-  end
+  if vim.o.showtabline ~= show then vim.o.showtabline = show end
 end
 vim.api.nvim_create_autocmd({ "BufAdd", "BufDelete" }, {
   callback = function()

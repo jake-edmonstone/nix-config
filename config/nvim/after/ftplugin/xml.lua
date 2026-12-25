@@ -3,5 +3,5 @@ vim.bo.tabstop = 4
 vim.bo.softtabstop = 4
 vim.bo.expandtab = true
 
-vim.b.undo_ftplugin = (vim.b.undo_ftplugin and vim.b.undo_ftplugin .. " | " or "")
-  .. "setlocal shiftwidth< tabstop< softtabstop< expandtab< omnifunc<"
+-- Runtime xml.vim sets xmlcomplete#CompleteTags but omits it from its undo.
+require("util.undo_ftplugin")("setlocal shiftwidth< tabstop< softtabstop< expandtab< omnifunc<")

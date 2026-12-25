@@ -181,6 +181,7 @@ local function check()
 	vim.bo.filetype = "text"
 	assert(not vim.wo.spell, "spell loading should be deferred")
 	assert(vim.wait(1000, function() return vim.wo.spell end))
+	vim.api.nvim_set_current_buf(vim.api.nvim_create_buf(true, false))
 	vim.bo.filetype = "cpp"
 	assert(not vim.wo.spell)
 	vim.bo.filetype = "text"
@@ -309,9 +310,9 @@ local function check()
 			api.nvim_feedkeys(vim.keycode("<CR>"), "nt", false)
 		end,
 	})
-	MiniPick.start({ source = { items = { "tests/README.md" } } })
+	MiniPick.start({ source = { items = { "tests/test_nvim.lua" } } })
 	assert(focused, "closing MiniFiles stole picker focus")
-	assert(api.nvim_get_current_win() == target and vim.fn.expand("%:t") == "README.md")
+	assert(api.nvim_get_current_win() == target and vim.fn.expand("%:t") == "test_nvim.lua")
 	print("PASS: nvim mappings, deferred plugins, Typst commands, tabline and statusline")
 end
 

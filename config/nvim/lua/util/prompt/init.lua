@@ -2,14 +2,21 @@ local M = {}
 local api = vim.api
 local context = require("util.prompt.context")
 
-
 local placeholder_pattern = [[\C[0-9A-Za-z_]\@<!\%(]] .. table.concat(context.names, [[\|]]) .. [[\)[0-9A-Za-z_]\@!]]
 
-local palette = vim.g.theme
-api.nvim_set_hl(0, "PromptFloat", { bg = palette.background })
-api.nvim_set_hl(0, "PromptFloatBorder", { fg = palette.purple, bg = palette.background })
-api.nvim_set_hl(0, "PromptFloatTitle", { fg = palette.background, bg = palette.purple, bold = true })
-api.nvim_set_hl(0, "PromptFloatPlaceholder", { fg = palette.purple, bold = true })
+local function placement(top, bottom, rows, lines)
+  local above, below = top - 1, rows - bottom
+  local room = math.max(above, below) - 3 -- border and one row gap
+  local limit = math.max(1, math.floor(lines * 0.4))
+  local anchor, row = "NW", bottom + 1
+  if room < 1 then
+    row = math.floor((rows - 3) / 2)
+  elseif above > below then
+    anchor, row = "SW", top - 1
+  end
+  if room > 0 then limit = math.min(limit, room) end
+  return anchor, row, limit, room < 1
+end
 
 --- Open a floating prompt window with wrapping support.
 ---@param default? string Text to prefill
@@ -30,16 +37,7 @@ function M.ask(default)
   end
 
   local rows = vim.o.lines - vim.o.cmdheight
-  local above, below = top - 1, rows - bottom
-  local room = math.max(above, below) - 3 -- border and one row gap
-  local limit = math.max(1, math.floor(vim.o.lines * 0.4))
-  local anchor, row = "NW", bottom + 1
-  if room < 1 then
-    row = math.floor((rows - 3) / 2)
-  elseif above > below then
-    anchor, row = "SW", top - 1
-  end
-  if room > 0 then limit = math.min(limit, room) end
+  local anchor, row, limit, centered = placement(top, bottom, rows, vim.o.lines)
 
   local buf = api.nvim_create_buf(false, true)
   local width = math.max(1, math.floor(vim.o.columns / 2))
@@ -92,13 +90,11 @@ function M.ask(default)
     -- A caret after the final cell needs a row of its own.
     if h <= limit and api.nvim_get_current_win() == win and vim.fn.mode():match("^[iR]") then
       local line, len = vim.fn.line("."), #api.nvim_get_current_line()
-      if len > 0 and vim.fn.screenpos(win, line, len + 1).row > vim.fn.screenpos(win, line, len).row then
-        h = h + 1
-      end
+      if len > 0 and vim.fn.screenpos(win, line, len + 1).row > vim.fn.screenpos(win, line, len).row then h = h + 1 end
     end
     local height = math.min(h, limit)
     if api.nvim_win_get_height(win) ~= height then
-      if room < 1 then
+      if centered then
         local center = math.floor((rows - height - 2) / 2)
         api.nvim_win_set_config(win, { relative = "editor", row = center, col = col, height = height })
       else
@@ -106,9 +102,7 @@ function M.ask(default)
       end
     end
     -- Growing a wrapped window can leave its first screen rows scrolled away.
-    if h <= limit then
-      api.nvim_win_call(win, function() vim.fn.winrestview({ topline = 1, skipcol = 0 }) end)
-    end
+    if h <= limit then api.nvim_win_call(win, function() vim.fn.winrestview({ topline = 1, skipcol = 0 }) end) end
   end
 
   vim.fn.matchadd("PromptFloatPlaceholder", placeholder_pattern, 10, -1, { window = win })
@@ -141,9 +135,7 @@ function M.ask(default)
 
   local kopts = { buf = buf, silent = true }
   vim.keymap.set("i", "<CR>", function()
-    if vim.fn.pumvisible() == 1 and vim.fn.complete_info({ "selected" }).selected >= 0 then
-      return "<C-y>"
-    end
+    if vim.fn.pumvisible() == 1 and vim.fn.complete_info({ "selected" }).selected >= 0 then return "<C-y>" end
     vim.schedule(submit)
     return ""
   end, { buf = buf, expr = true })

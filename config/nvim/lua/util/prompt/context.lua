@@ -3,7 +3,7 @@ local M = {}
 local api = vim.api
 
 --- Context providers — each returns a string or nil.
---- Output uses Claude Code's @file#Lstart-end mention syntax (per VS Code extension docs).
+--- Output uses @file#Lstart-end mentions.
 
 --- Returns the relative path of the current buffer, or nil for unnamed/special buffers.
 local function buf_path()
@@ -52,9 +52,7 @@ table.sort(M.names, function(a, b) return #a > #b end)
 
 M.pattern = "@[%w_]+"
 
-local function boundary(text, pos)
-  return pos == 1 or not text:sub(pos - 1, pos - 1):match("[%w_]")
-end
+local function boundary(text, pos) return pos == 1 or not text:sub(pos - 1, pos - 1):match("[%w_]") end
 
 function M.prefix(text)
   local pos, prefix = text:match("()(@[%w_]*)$")
@@ -87,9 +85,7 @@ function M.inject(prompt, source_win, source_buf)
     end
     return values[key]
   end)
-  if #failed > 0 then
-    vim.notify("Could not resolve: " .. table.concat(failed, ", "), vim.log.levels.WARN)
-  end
+  if #failed > 0 then vim.notify("Could not resolve: " .. table.concat(failed, ", "), vim.log.levels.WARN) end
   return result
 end
 

@@ -14,10 +14,13 @@ local function draw(buf, parent, links)
     local entry = links[name] and files.get_fs_entry(buf, row)
     if entry and entry.name == name then
       api.nvim_buf_set_extmark(buf, ns, row - 1, 0, {
-        sign_text = "↩", sign_hl_group = "MiniDiffSignDelete", priority = 1,
+        sign_text = "↩",
+        sign_hl_group = "MiniDiffSignDelete",
+        priority = 1,
       })
       api.nvim_buf_set_extmark(buf, ns, row - 1, offset, {
-        end_col = #line, hl_group = "MiniDiffSignDelete",
+        end_col = #line,
+        hl_group = "MiniDiffSignDelete",
       })
     end
   end

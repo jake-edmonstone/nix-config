@@ -1,13 +1,14 @@
+local undo_ftplugin = require("util.undo_ftplugin")
+
 -- Align wrapped text after list markers and optional task checkboxes.
 vim.opt_local.breakindentopt = "list:-1"
 vim.bo.formatlistpat = [[^\s*\%([-*+]\|\d\+[.)]\)\s\+\%(\[[ xX]\]\s\+\)\?\|]] .. vim.bo.formatlistpat
-vim.b.undo_ftplugin = (vim.b.undo_ftplugin and vim.b.undo_ftplugin .. " | " or "")
-  .. "setlocal breakindentopt< formatlistpat<"
+undo_ftplugin("setlocal breakindentopt< formatlistpat<")
 
 local function map(mode, lhs, rhs, desc)
   vim.keymap.set(mode, lhs, rhs, { buffer = true, desc = desc, expr = type(rhs) == "function" })
   local undo = ("execute '%sunmap <buffer> %s'"):format(mode, lhs)
-  vim.b.undo_ftplugin = (vim.b.undo_ftplugin and vim.b.undo_ftplugin .. " | " or "") .. undo
+  undo_ftplugin(undo)
 end
 
 map("n", "o", "o<cmd>AutolistNewBullet<cr>", "Continue list below")

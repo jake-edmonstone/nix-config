@@ -8,9 +8,7 @@ vim.o.completeitemalign = "kind,abbr,menu"
 -- MiniIcons.tweak_lsp_kind() would also replace document symbol names.
 local kinds = require("vim.lsp.protocol").CompletionItemKind
 for id, name in pairs(kinds) do
-  if type(id) == "number" then
-    kinds[id] = MiniIcons.get("lsp", name)
-  end
+  if type(id) == "number" then kinds[id] = MiniIcons.get("lsp", name) end
 end
 
 require("mini.completion").setup({
@@ -19,11 +17,20 @@ require("mini.completion").setup({
 })
 vim.lsp.config("*", { capabilities = MiniCompletion.get_lsp_capabilities() })
 
-vim.api.nvim_create_autocmd("LspAttach", {
+local omnifunc = "v:lua.MiniCompletion.completefunc_lsp"
+vim.api.nvim_create_autocmd({ "LspAttach", "LspDetach" }, {
+  group = vim.api.nvim_create_augroup("LspCompletion", { clear = true }),
   callback = function(ev)
-    local client = vim.lsp.get_client_by_id(ev.data.client_id)
-    if client and client:supports_method("textDocument/completion", ev.buf) then
-      vim.bo[ev.buf].omnifunc = "v:lua.MiniCompletion.completefunc_lsp"
+    local supported = vim
+      .iter(require("util.lsp_clients")(ev))
+      :any(function(client) return client:supports_method("textDocument/completion", ev.buf) end)
+    local b, bo = vim.b[ev.buf], vim.bo[ev.buf]
+    if supported and b.previous_omnifunc == nil then
+      b.previous_omnifunc = bo.omnifunc
+      bo.omnifunc = omnifunc
+    elseif not supported and b.previous_omnifunc ~= nil then
+      if bo.omnifunc == omnifunc then bo.omnifunc = b.previous_omnifunc end
+      b.previous_omnifunc = nil
     end
   end,
 })

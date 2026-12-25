@@ -22,9 +22,7 @@ require("mini.pairs").map_buf(0, "i", "$", {
 vim.keymap.set("n", "<leader>cp", "<cmd>TypstPreviewToggle<cr>", { buffer = true, desc = "Toggle Typst preview" })
 vim.keymap.set("n", "<leader>cP", function()
   local client = vim.lsp.get_clients({ bufnr = 0, name = "tinymist" })[1]
-  if not client then
-    return vim.notify("Tinymist is not attached", vim.log.levels.WARN)
-  end
+  if not client then return vim.notify("Tinymist is not attached", vim.log.levels.WARN) end
   client:exec_cmd({ title = "Pin main", command = "tinymist.pinMain", arguments = { vim.api.nvim_buf_get_name(0) } })
 end, { buffer = true, desc = "Pin main file" })
 vim.api.nvim_buf_create_user_command(0, "Preamble", function()
@@ -33,6 +31,18 @@ vim.api.nvim_buf_create_user_command(0, "Preamble", function()
   vim.api.nvim_buf_set_lines(0, first, row, false, { '#import "../course-preamble.typ": *', "#show: preamble" })
   vim.api.nvim_win_set_cursor(0, { first + 2, 0 })
 end, { desc = "Insert course preamble" })
+
+local function table_lines(rows, cols, indent)
+  -- A single Typst array element needs a trailing comma.
+  local cells = cols == 1 and "$$," or string.rep("$$", cols, ", ")
+  local row = indent .. "  (" .. cells .. "),"
+  local lines = { indent .. "#my-table((" }
+  for _ = 1, rows do
+    lines[#lines + 1] = row
+  end
+  lines[#lines + 1] = indent .. "))"
+  return lines
+end
 
 vim.api.nvim_buf_create_user_command(0, "MyTable", function(opts)
   local rows, cols = tonumber(opts.fargs[1]), tonumber(opts.fargs[2])
@@ -52,15 +62,7 @@ vim.api.nvim_buf_create_user_command(0, "MyTable", function(opts)
 
   local line = vim.api.nvim_get_current_line()
   local indent = line:match("^%s*")
-  -- A single Typst array element needs a trailing comma.
-  local cells = cols == 1 and "$$," or string.rep("$$", cols, ", ")
-  local row = indent .. "  (" .. cells .. "),"
-  local lines = { indent .. "#my-table((" }
-  for _ = 1, rows do
-    lines[#lines + 1] = row
-  end
-  lines[#lines + 1] = indent .. "))"
-
+  local lines = table_lines(rows, cols, indent)
   -- Replace a blank line, otherwise insert below the current line.
   local last = math.max(1, vim.api.nvim_win_get_cursor(0)[1])
   local first = line == indent and last - 1 or last
@@ -68,6 +70,7 @@ vim.api.nvim_buf_create_user_command(0, "MyTable", function(opts)
   vim.api.nvim_win_set_cursor(0, { first + 2, #indent + 4 })
 end, { nargs = "+", desc = "Insert a Typst table (e.g. :MyTable 7 3)" })
 
-vim.b.undo_ftplugin = (vim.b.undo_ftplugin and vim.b.undo_ftplugin .. " | " or "")
-  .. "unlet! b:minicompletion_config | delcommand -buffer MyTable | delcommand -buffer Preamble"
-  .. " | nunmap <buffer> <leader>cp| nunmap <buffer> <leader>cP| call v:lua.MiniPairs.unmap_buf(0, 'i', '$', '$$')"
+require("util.undo_ftplugin")(
+  "unlet! b:minicompletion_config | delcommand -buffer MyTable | delcommand -buffer Preamble"
+    .. " | nunmap <buffer> <leader>cp| nunmap <buffer> <leader>cP| call v:lua.MiniPairs.unmap_buf(0, 'i', '$', '$$')"
+)

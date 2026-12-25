@@ -15,9 +15,7 @@ vim.o.clipboard = "unnamedplus"
 -- Over SSH, route the + register through OSC 52 directly. Nvim's auto-fallback
 -- is skipped when 'clipboard' is set; the terminal receives the escape and
 -- writes to the local clipboard.
-if vim.env.SSH_TTY then
-  vim.g.clipboard = "osc52"
-end
+if vim.env.SSH_TTY then vim.g.clipboard = "osc52" end
 
 -- blinking block in normal, blinking bar in insert, horizontal in replace
 vim.o.guicursor =

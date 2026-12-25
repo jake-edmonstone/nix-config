@@ -14,9 +14,7 @@ function M.iter(buf)
     while row < count do
       row = row + 1
       local entry = files.get_fs_entry(buf, row)
-      if entry then
-        return entry, row
-      end
+      if entry then return entry, row end
     end
   end
 end

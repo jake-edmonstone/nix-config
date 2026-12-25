@@ -4,25 +4,23 @@ require("mini.misc").setup_restore_cursor()
 
 vim.api.nvim_create_autocmd("TextYankPost", {
   group = augroup,
-  callback = function()
-    vim.hl.hl_op()
-  end,
+  callback = function() vim.hl.hl_op() end,
 })
 
-vim.api.nvim_create_autocmd("FileType", {
+local prose = { text = true, plaintex = true, typst = true, gitcommit = true, markdown = true }
+vim.api.nvim_create_autocmd({ "FileType", "BufWinEnter" }, {
   group = augroup,
-  pattern = { "text", "plaintex", "typst", "gitcommit", "markdown" },
   callback = function(ev)
-    if vim.wo.spell then return end
-    local win = vim.api.nvim_get_current_win()
-    -- First use loads the dictionary synchronously. Let the buffer draw first.
+    local b = vim.b[ev.buf]
+    if b.spell_initialized or not prose[vim.bo[ev.buf].filetype] then return end
+    -- Defer dictionary loading. Leave hidden buffers unmarked so BufWinEnter retries.
     vim.schedule(function()
-      if not vim.api.nvim_win_is_valid(win) or vim.api.nvim_win_get_buf(win) ~= ev.buf then return end
-      if vim.bo[ev.buf].filetype ~= ev.match or vim.wo[win].spell then return end
-
-      vim.wo[win].spell = true
-      local b = vim.b[ev.buf]
-      b.undo_ftplugin = (b.undo_ftplugin and b.undo_ftplugin .. " | " or "") .. "setlocal nospell"
+      if not vim.api.nvim_buf_is_loaded(ev.buf) or b.spell_initialized then return end
+      if not prose[vim.bo[ev.buf].filetype] then return end
+      for _, win in ipairs(vim.fn.win_findbuf(ev.buf)) do
+        vim.wo[win][0].spell = true
+        b.spell_initialized = true
+      end
     end)
   end,
 })
@@ -30,9 +28,7 @@ vim.api.nvim_create_autocmd("FileType", {
 -- Don't auto-insert comment leaders on Enter or o/O
 vim.api.nvim_create_autocmd("FileType", {
   group = augroup,
-  callback = function()
-    vim.opt_local.formatoptions:remove({ "r", "o" })
-  end,
+  callback = function() vim.opt_local.formatoptions:remove({ "r", "o" }) end,
 })
 
 -- Clean up [No Name] buffer after a file is opened via --remote (e.g. lazygit)
@@ -60,7 +56,5 @@ vim.api.nvim_create_autocmd("BufReadPost", {
 vim.api.nvim_create_autocmd("FileType", {
   group = augroup,
   pattern = "nvim-undotree",
-  callback = function(args)
-    vim.keymap.set("n", "q", "<cmd>close<cr>", { buf = args.buf, silent = true })
-  end,
+  callback = function(args) vim.keymap.set("n", "q", "<cmd>close<cr>", { buf = args.buf, silent = true }) end,
 })

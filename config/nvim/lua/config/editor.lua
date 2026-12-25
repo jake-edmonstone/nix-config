@@ -1,11 +1,14 @@
 local safely = require("mini.misc").safely
 
-safely("later", function()
-  require("mini.diff").setup({
-    mappings = { textobject = "ih" },
-    view = { style = "sign", signs = { add = "▎", change = "▎", delete = "" } },
-  })
-end)
+safely(
+  "later",
+  function()
+    require("mini.diff").setup({
+      mappings = { textobject = "ih" },
+      view = { style = "sign", signs = { add = "▎", change = "▎", delete = "" } },
+    })
+  end
+)
 safely("later", function() require("mini.git").setup() end)
 safely("later", function()
   local ai = require("mini.ai")
@@ -46,9 +49,22 @@ safely("later", function()
     MiniHipatternsTodo = { "TODO" },
     MiniHipatternsFixme = { "FIX", "FIXME", "BUG", "FIXIT", "ISSUE" },
     MiniHipatternsHack = { "HACK", "WARN", "WARNING", "XXX" },
-    MiniHipatternsNote = { "NOTE", "INFO", "PERF", "OPTIM", "PERFORMANCE", "OPTIMIZE", "TEST", "TESTING", "PASSED", "FAILED" },
+    MiniHipatternsNote = {
+      "NOTE",
+      "INFO",
+      "PERF",
+      "OPTIM",
+      "PERFORMANCE",
+      "OPTIMIZE",
+      "TEST",
+      "TESTING",
+      "PASSED",
+      "FAILED",
+    },
   }) do
-    for _, word in ipairs(words) do groups[word] = group end
+    for _, word in ipairs(words) do
+      groups[word] = group
+    end
   end
 
   require("mini.hipatterns").setup({
