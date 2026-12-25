@@ -20,20 +20,20 @@ initialization markers and assumes managed exports are static for this user.
 ## Nushell asynchronous Git repaint
 
 **Status:** [Reedline #1356](https://github.com/nushell/reedline/pull/1356)
-is open as of 2026-12-22. Stock Nushell 0.117.0 uses Reedline 0.53.0,
+is open as of 2026-12-24. Stock Nushell 0.117.0 uses Reedline 0.53.0,
 which can wait up to 100 ms for input before repainting a completed Git job.
 In 30 interactive login trials per build in this repo, the patch moved median
 Git visibility from 134 to 52 ms and the first prompt from 25 to 31 ms.
 Commands typed during the asynchronous update survived all five trials.
 
-- `modules/nushell-overlay.nix` pins the PR's [terminal wake commit](https://github.com/nushell/reedline/commit/7562f8995de3e1a27f00d8e9c9fbbebf53a3ea8e),
+- `packages/nushell.nix` pins the PR's [terminal wake commit](https://github.com/nushell/reedline/commit/7562f8995de3e1a27f00d8e9c9fbbebf53a3ea8e),
   not just its diff. It keeps Nu's SQLite dependency and adapts the edit
   command parser. This requires a local Nushell build.
 - The override falls back to stock on any Nushell version change. Check the
   new release's Cargo.lock for a Reedline release containing the fix.
-- Before retiring the overlay, run the [Nushell benchmark](tests/README.md#nushell-performance)
+- Before retiring the overlay, run the [Nushell benchmark](bench/README.md#nushell-performance)
   from this repo with both binaries and a compatible config:
-  `python tests/bench_nushell.py --binary /path/to/patched/nu --compare /path/to/stock/nu`.
+  `python bench/nushell.py --binary /path/to/patched/nu --compare /path/to/stock/nu`.
   Compare median and p90 for login and nested shells. Stock should match the
   patched build's prompt responsiveness without the old ~100 ms Git redraw
   delay on either the first or subsequent prompts. Require the input checks
@@ -43,7 +43,7 @@ Commands typed during the asynchronous update survived all five trials.
 
 ## Neovim Tree-sitter query analysis cache
 
-**Status:** Local Darwin optimization in `modules/treesitter-cache`. It relies on
+**Status:** Local Darwin optimization in `packages/neovim/treesitter-cache`. It relies on
 Tree-sitter 0.27.1 private query fields and the Nixvim wrapper layout. It skips
 pattern analysis only for matching parser identities and exact query bytes.
 
@@ -52,7 +52,7 @@ and [query caching](https://github.com/tree-sitter/tree-sitter/issues/1942).
 The [serialization proposal](https://github.com/tree-sitter/tree-sitter/pull/2594)
 was closed. On a version bump, review every field written by
 `ts_query__analyze_patterns` before updating the guard. Run the Neovim check
-and compare C++ and Typst startup against `nvim-unoptimized` (see tests/README.md).
+and compare C++ and Typst startup against `nvim-unoptimized` (see bench/README.md).
 Remove the module when upstream closes the timing gap or provides a supported cache.
 
 ## Neovim scrolling on wrapped lines
@@ -76,9 +76,9 @@ cursor positions and normal counted motions (`10j`, `5k`). Enable it in
 **Status:** [mini.nvim 0.19.0](https://github.com/nvim-mini/mini.nvim/releases/tag/v0.19.0)
 reached nixpkgs master on 2026-12-21 via [PR #605465](https://github.com/NixOS/nixpkgs/pull/605465)
 ([version bump](https://github.com/NixOS/nixpkgs/commit/077ed7a0733ea98c4293049dd75ef255e3e15d5c)).
-As of 2026-12-22, [nixpkgs-unstable](https://github.com/NixOS/nixpkgs/blob/nixpkgs-unstable/pkgs/applications/editors/vim/plugins/generated.nix)
+As of 2026-12-24, [nixpkgs-unstable](https://github.com/NixOS/nixpkgs/blob/nixpkgs-unstable/pkgs/applications/editors/vim/plugins/generated.nix)
 and the locked revision still package `vimPlugins.mini-nvim` at 0.18.0.
-The editor temporarily pins 0.19.0 in `modules/neovim-packages.nix`.
+The editor temporarily pins 0.19.0 in `packages/neovim/default.nix`.
 
 - Check `vimPlugins.mini-nvim.version` on upstream `nixpkgs-unstable`, not
   just the lockfile. When unstable reaches 0.19.0
@@ -110,9 +110,9 @@ mentions a possible `mini.extra` integration, not a release commitment.
 
 ## Typst docs MCP protocol stability
 
-**Status:** On 2026-12-22, installed Codex CLI 0.179.0 and
+**Status:** As of 2026-12-24,
 [upstream main](https://github.com/openai/codex/blob/main/codex-rs/features/src/lib.rs)
-still classified `mcp_2026_07_28` as under development. It is off by default.
+still marks `mcp_2026_07_28` as under development and off by default.
 Enabling it triggers a startup warning. The unpatched server's `typst_docs`
 tool returned the official [Heading reference](https://typst.app/docs/reference/model/heading/)
 with Codex 0.179.0 on 2026-12-22.
@@ -127,7 +127,7 @@ with Codex 0.179.0 on 2026-12-22.
 
 ## Sioyek macOS packaging
 
-**Status:** As of 2026-12-16, the PR below remains open and
+**Status:** As of 2026-12-24, the PR below remains open and
 [nixpkgs master](https://github.com/NixOS/nixpkgs/blob/master/pkgs/by-name/si/sioyek/package.nix)
 still has the same resource-placement bug as the locked package. Stock Sioyek
 `2.0.0-unstable-2026-11-04` installs shaders, default configs, and the
@@ -148,7 +148,7 @@ verify a cold Hyper-P launch of the installed copy after switching.
 ## Snacks image detection in Rex
 
 **Status:** [Snacks #3008](https://github.com/folke/snacks.nvim/issues/3008)
-is open as of 2026-12-22. It requests standalone PNG support; verify inline
+is open as of 2026-12-24. It requests standalone PNG support; verify inline
 images separately. Upstream still does not recognize Rex.
 
 Snacks' supported-terminal table does not include Rex, so it reports missing
@@ -228,7 +228,7 @@ the missing Codex resumes.
 
 ## Local Neovim resume in Rex
 
-**Status:** As of 2026-12-16, native OSC 7577 support is still pending in
+**Status:** As of 2026-12-24, native OSC 7577 support is still pending in
 [neovim/neovim#42995](https://github.com/neovim/neovim/issues/42995).
 
 The [Neovim 0.13 announcement](https://neovim.io/news/release-0.13/#whither)
@@ -253,38 +253,11 @@ Rex server that separate panes resume twice with their own layouts and a
 deliberate quit does not reopen Neovim. Then remove the local bridge and
 replace or remove the Rex rule as required by the native implementation.
 
-## Rex Timewarrior status integration
-
-**Status:** Tested the native Timewarrior dashboard on an isolated Rex
-Server 1.1.0-preview.4 on 2026-12-24. All three reports reused one block.
-After activation, verify Hyper-W toggles Quick Terminal from Rex and other
-apps without moving tabs, and that Escape, q and focus loss hide it. Check
-the Hammerspoon menu timer follows task switches, opens each report and
-disappears on stop. If this meets the need, retire this entry without
-waiting for Rex widgets.
-
-The former tmux status line displayed the active Timewarrior tag and current
-interval duration, refreshed every five seconds. The native Rex
-setup has no equivalent persistent status display. Rex's program-status
-protocol is not a general-purpose replacement for a configurable status bar.
-
-- Upstream: [UI Modification Hooks](https://discord.com/channels/1546797889009881158/1567573986416656404),
-  an active request for custom status text, colors, and Lua-driven UI modules.
-- Related: [Widgets?](https://discord.com/channels/1546797889009881158/1565714558062952459),
-  a request for persistent custom widgets across tabs and panes. Rex deferred
-  it on 2026-10-30 and mentioned future plans without giving a timeline.
-- Rex Server `1.1.0-preview.1` (2026-12-18) introduced
-  [block plugins](https://www.superlogical.com/rex/docs/reference/api#serverplugin_restart)
-  declared with `rex.plugin` in `init.lua`. Server `1.1.0-preview.2` (2026-12-21)
-  added experimental support for writing blocks entirely in Lua with
-  `rex.block_type` and `rex.tui`. These blocks still render in a pane, not
-  in a persistent toolbar shared across tabs.
-- Considered [rex-statusline](https://github.com/kenbanks-peng/rex-statusline).
-  It runs a background service and Oh My Posh to render a
-  [floating overlay per tab](https://github.com/kenbanks-peng/rex-statusline/blob/main/docs/rex-integration.md).
-  Its documented shell integrations cover Bash and Zsh, not Nushell.
-
 ## Rex Quick Terminal visibility
+
+**Status:** Rex for Mac 1.0.2 (2026-12-24) fixes Quick Terminal host selection
+after a server restart and shortcut handling on some keyboard layouts. Neither
+fix addresses the main workspace appearing behind Quick Terminal.
 
 **Workaround:** With normal app hiding, press Hyper-G, close GitHub's window
 with the red button, then press Hyper-W. Rex's main workspace appears behind
@@ -314,7 +287,7 @@ over other apps on its own. Detaching a tab previously moved the wrong tab.
   and [Lua API](https://www.superlogical.com/rex/docs/reference/api) for a way
   to toggle a standalone block over any app without taking over Quick Terminal.
 - If supported, replace the named session, first-launch error matching and
-  Mac client lookup in `config/hammerspoon/init.js` and
+  Mac client lookup in `config/hammerspoon/dashboard.js` and
   `config/rex/{dashboard,quick_terminal}.lua`. Retest whether the explicit
   unhide is still needed to keep the main Rex window behind the current app.
 - Retire after verifying Hyper-W and menu reports reuse one panel from Rex
@@ -363,7 +336,7 @@ for breaking changes, deprecations and new helpers. Last tested:
 
 ## Rex last-used session shortcut
 
-**Status:** As of 2026-12-17, the macOS request remains active. Cmd-L still
+**Status:** As of 2026-12-24, the macOS request remains active. Cmd-L still
 uses Lua because Rex lacks a native equivalent of tmux's `switch-client -l`.
 
 - [Last used session](https://discord.com/channels/1546797889009881158/1575442023828426884)
