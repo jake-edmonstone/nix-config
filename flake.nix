@@ -5,6 +5,7 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
+    mcp-nixos.url = "github:utensils/mcp-nixos";
     # Determinate Nix's nix-darwin module — handles nix-darwin interop,
     # exposes GC tuning + custom nix.conf via determinateNix options.
     # (No nixpkgs.follows — docs explicitly warn against it to keep
@@ -38,6 +39,7 @@
     {
       self,
       nixpkgs,
+      mcp-nixos,
       determinate,
       nix-darwin,
       home-manager,
@@ -50,6 +52,7 @@
       overlays = [
         codex-cli.overlays.default
         (import ./packages/nushell.nix)
+        (_: _: { mcp-nixos = mcp-nixos.packages.${system}.default; })
       ];
       # `nix fmt` — RFC 166 formatter wrapped in treefmt so `nix fmt .` works
       # without the "passing directories is deprecated" warning current nix emits

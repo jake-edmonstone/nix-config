@@ -71,28 +71,6 @@ from line 90, checking for single-row scrolling in both directions, unchanged
 cursor positions and normal counted motions (`10j`, `5k`). Enable it in
 `config/nvim/lua/config/options.lua` and remove this entry once those pass.
 
-## mini.nvim 0.19.0 in nixpkgs
-
-**Status:** [mini.nvim 0.19.0](https://github.com/nvim-mini/mini.nvim/releases/tag/v0.19.0)
-reached nixpkgs master on 2026-12-21 via [PR #605465](https://github.com/NixOS/nixpkgs/pull/605465)
-([version bump](https://github.com/NixOS/nixpkgs/commit/077ed7a0733ea98c4293049dd75ef255e3e15d5c)).
-As of 2026-12-24, [nixpkgs-unstable](https://github.com/NixOS/nixpkgs/blob/nixpkgs-unstable/pkgs/applications/editors/vim/plugins/generated.nix)
-and the locked revision still package `vimPlugins.mini-nvim` at 0.18.0.
-The editor temporarily pins 0.19.0 in `packages/neovim/default.nix`.
-
-- Check `vimPlugins.mini-nvim.version` on upstream `nixpkgs-unstable`, not
-  just the lockfile. When unstable reaches 0.19.0
-  or newer, flag that it's time to run `nix flake update nixpkgs` and
-  replace the entire `mini-nvim.overrideAttrs` expression with plain
-  `mini-nvim` so future updates follow nixpkgs again.
-- After updating, run `nix build .#nvim` and the [Neovim checks](tests/README.md)
-  against the new wrapper. Verify completion, mini.files decorations, both
-  bars and wrapped diff overlays (`<leader>go`) on long Typst lines.
-- Keep [mini.statuscolumn](https://github.com/nvim-mini/mini.nvim/blob/v0.19.0/doc/mini-statuscolumn.txt)
-  enabled when removing the pin. We chose its wrap and virtual-line markers
-  after testing Typst and C++ on 2026-12-18. It preserved diagnostic priority
-  and gutter width, adding about 0.13 ms per synthetic full redraw.
-
 ## Git status in mini.files
 
 **Status:** The [mini.files documentation](https://github.com/nvim-mini/mini.nvim/blob/main/doc/mini-files.txt)
@@ -252,6 +230,25 @@ Once native support is in the configured Neovim build, verify in an isolated
 Rex server that separate panes resume twice with their own layouts and a
 deliberate quit does not reopen Neovim. Then remove the local bridge and
 replace or remove the Rex rule as required by the native implementation.
+
+## Rex cursor blink after paste
+
+On 2026-12-26 (Mac `1.0.3-snapshot.2524`), Cmd-V displayed text immediately
+but the cursor lagged behind. This also happened in a new tab and with
+`^cat`, with or without the Warp shader. A steady line fixed insert mode
+only. Keep `blink_line` and `blink_block` in `modules/nushell.nix`.
+
+Nushell sent the cursor-show sequence within about 3 ms of a synthetic
+paste in both vi modes. This measures shell output, not Rex rendering.
+Track [blinking during input](https://discord.com/channels/1546797889009881158/1565470853913649293);
+the reported multi-client trigger isn't confirmed here. Related fixes:
+[typing](https://discord.com/channels/1546797889009881158/1548045222750064760)
+and [custom keybindings](https://discord.com/channels/1546797889009881158/1555294338752450644).
+
+After a Mac client update, paste a single line while the cursor is in
+the invisible phase of its blink cycle. Retire when the cursor appears
+immediately at its new position in both vi modes and resumes blinking
+when idle.
 
 ## Rex Quick Terminal visibility
 

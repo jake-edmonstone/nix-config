@@ -45,23 +45,7 @@ let
     vim.g.theme = vim.json.decode([==[${builtins.toJSON theme.palette}]==])
   '';
   plugins = with pkgs.vimPlugins; [
-    # TODO: restore plain mini-nvim when nixpkgs-unstable reaches 0.19.0.
-    (
-      assert lib.assertMsg (lib.versionOlder mini-nvim.version "0.19.0")
-        "Remove the mini.nvim override now that nixpkgs has caught up.";
-      mini-nvim.overrideAttrs (
-        final: _: {
-          version = "0.19.0";
-          name = "vimplugin-mini.nvim-${final.version}";
-          src = pkgs.fetchFromGitHub {
-            owner = "nvim-mini";
-            repo = "mini.nvim";
-            tag = "v${final.version}";
-            hash = "sha256-gNo7kIfRKtPPrehBPpp+7AV4pojbH+CgcQ0o400aEHk=";
-          };
-        }
-      )
-    )
+    mini-nvim
     snacks-nvim
     dracula-nvim
     catppuccin-nvim
