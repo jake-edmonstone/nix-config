@@ -36,6 +36,7 @@ test("Rex parking, normal layouts, recovery and native hiding fallback", async (
   };
   const helium = { ...app, focusedWindow: { ...win } };
   const keys = {};
+  let dismiss;
   const hs = {
     application: {
       matchingBundleID: id => id === app.bundleID ? app : helium,
@@ -43,7 +44,14 @@ test("Rex parking, normal layouts, recovery and native hiding fallback", async (
     },
     hotkey: { bind: () => true, createModal: () => ({ bind: (_, k, fn) => { keys[k] = fn; } }) },
     screen: { all: () => screens, main: () => screen },
-    timer: { absoluteTime: () => 0 },
+    timer: {
+      absoluteTime: () => 0,
+      doAfter(seconds, fn) {
+        assert.equal(seconds, 0.1);
+        dismiss = fn;
+        return { stop() { dismiss = undefined; } };
+      },
+    },
   };
   const requests = [];
   hs.fs = { homeDirectory: () => "/test" };
@@ -59,10 +67,15 @@ test("Rex parking, normal layouts, recovery and native hiding fallback", async (
   assert.equal(requests.length, 0);
   Object.assign(panel, { title: "Window 123 - quick-terminal", isVisible: true });
   keys.b();
+  assert.equal(requests.length, 0);
+  panel.isVisible = false;
+  await dismiss();
+  assert.equal(requests.length, 0, "native auto-hide must not reopen the panel");
+  panel.isVisible = true;
+  keys.b();
+  await dismiss();
   assert(requests[0].includes("dismiss=true"));
   panel.isVisible = false;
-  keys.b();
-  await new Promise(setImmediate);
   assert.equal(requests.length, 1);
   keys.t();
   assert.deepEqual(win.frame, screen.frame);
@@ -124,9 +137,14 @@ test("launcher toggles only for Hyper-W or hidden panels and keeps the latest re
 test("rapid layout changes, auto-hide and repeated toggles are serialized", async () => {
   const panel = { title: "Rex - quick-terminal", isVisible: true, isStandard: false };
   let finish;
+  let timer;
   const requests = [];
   const launch = require("../config/hammerspoon/dashboard.js")({
     application: { matchingBundleID: () => ({ allWindows: [panel] }) },
+    timer: { doAfter(_, fn) {
+      timer = fn;
+      return { stop() { timer = undefined; } };
+    } },
     fs: { homeDirectory: () => "/test" },
     task: { runAsync(_, args) {
       requests.push(args);
@@ -139,6 +157,10 @@ test("rapid layout changes, auto-hide and repeated toggles are serialized", asyn
     const first = launch("week");
     for (const action of actions) await launch(action);
     assert.equal(requests.length, 1);
+    const fire = timer;
+    timer = undefined;
+    if (actions.at(-1) !== "dismiss") assert.equal(fire, undefined);
+    await fire?.();
     panel.isVisible = visible;
     finish();
     await first;
@@ -149,6 +171,8 @@ test("rapid layout changes, auto-hide and repeated toggles are serialized", asyn
   assert.deepEqual(await burst(["dismiss"], false), []);
   const [report] = await burst(["dismiss", "month"]);
   assert(report.includes("view=month") && report.includes("opened=true"));
+  const [reopen] = await burst(["dismiss", "toggle"]);
+  assert.equal(reopen.at(-1), "/test/.config/rex/dashboard.lua");
   assert.deepEqual(await burst(["toggle", "toggle"]), []);
   const [toggle] = await burst(["toggle", "toggle", "toggle"]);
   assert.equal(toggle.at(-1), "/test/.config/rex/dashboard.lua");

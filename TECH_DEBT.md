@@ -255,6 +255,17 @@ replace or remove the Rex rule as required by the native implementation.
 
 ## Rex Quick Terminal visibility
 
+On 2026-12-25, native focus loss hid Quick Terminal when switching from
+Safari to Rex or the Rex/Helium split, but not when refocusing Safari.
+The dashboard waits 100 ms before checking whether dismissal is still needed.
+A newer dashboard request cancels the timer. This reduces, but cannot eliminate,
+the race: auto-hide after the visibility check can reverse a dismissal or
+leave a requested report hidden.
+
+Check the connected Mac client's `rex -C CLIENT actions` for absolute show/hide
+actions. Once available, use them for reports and dismissal, remove the timer,
+and keep Hyper-W as a toggle. Test focus loss during dispatch for both cases.
+
 **Status:** Rex for Mac 1.0.2 (2026-12-24) fixes Quick Terminal host selection
 after a server restart and shortcut handling on some keyboard layouts. Neither
 fix addresses the main workspace appearing behind Quick Terminal.

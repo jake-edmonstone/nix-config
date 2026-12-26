@@ -31,7 +31,7 @@ module.exports = function createDashboard(hs, bundleID) {
 
   let running = false;
   let pending = [];
-  return async function request(action = "toggle") {
+  async function enqueue(action) {
     // Only the latest absolute request matters. Adjacent toggles cancel in pairs.
     if (action !== "toggle") pending = [action];
     else if (pending[pending.length - 1] === "toggle") pending.pop();
@@ -49,5 +49,19 @@ module.exports = function createDashboard(hs, bundleID) {
     } finally {
       running = false;
     }
+  }
+
+  let dismissal;
+  return function request(action = "toggle") {
+    dismissal?.stop();
+    dismissal = undefined;
+    if (action !== "dismiss") return enqueue(action);
+
+    // Give Rex time to auto-hide. Refocusing the same app can leave the panel up.
+    pending = [];
+    dismissal = hs.timer.doAfter(0.1, () => {
+      dismissal = undefined;
+      return enqueue("dismiss");
+    });
   };
 };
