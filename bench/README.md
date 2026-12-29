@@ -9,7 +9,6 @@ Nushell config. Use compatible Nu binaries and a checkout on a named branch.
 
 ```sh
 python bench/nushell.py
-python bench/nushell.py --runs 3 --repo ~/nix-config
 python bench/nushell.py --binary /path/to/stock/nu --compare /path/to/patched/nu
 ```
 
@@ -28,32 +27,18 @@ CPU idle time affects startup. Keep the minimum launch spacing
 
 ## Neovim performance
 
-Run from the repo with the installed Nix wrappers, Python 3 and Git. The default
-editor embeds its Lua configuration. Build changes with `nix build .#nvim`
-and use `./result/bin/nvim` for the Lua checks before switching.
-
-The Darwin build checks replayed analysis fields, compares rooted and non-local
-patterns and guaranteed steps at every byte against the stock library, and
-requires a cache hit for each discovered query inside the packaged editor.
-The hit counter is thread-local and does not log or collect query text.
-`nix build --no-link .#checks.aarch64-darwin.neovim`
-also compares C++ and Typst capture ranges and indentation with stock and tests
-the fallback by changing the query text. To benchmark after switching, build
-`nix build --no-link --print-out-paths .#nvim-unoptimized` and pass its
-`/bin/nvim` to the startup suite with `--binary` and `--files empty main.cpp main.typ`.
-The installed (before) column is then the optimized editor.
+Use Python 3, Git and the installed Nix editor. Lua is embedded at build
+time. To compare a change before switching:
 
 ```sh
-python bench/nvim/run.py --quick
-python bench/nvim/run.py --output /tmp/nvim-before.json
-# After changing the default config:
-python bench/nvim/run.py --compare /tmp/nvim-before.json
-python bench/nvim/run.py --suite startup --runs 12 --modes clean nvim
-python bench/nvim/run.py --cold --files empty main.cpp main.typ --runs 20 --binary ./result/bin/nvim
-python bench/nvim/run.py --suite startup --against HEAD --profile
-python bench/nvim/run.py --suite startup --binary ./result/bin/nvim
-python bench/nvim/run.py --suite readiness --runs 5
+nix build .#nvim
+python bench/nvim/run.py --suite startup --binary ./result/bin/nvim --files empty main.cpp main.typ --runs 12
 ```
+
+Use `--quick` for a smoke test, `--help` for options and `--output FILE`
+to save raw samples for a later `--compare FILE`. For a Tree-sitter cache
+comparison, build `.#nvim-unoptimized` instead of `.#nvim` and compare
+against the matching installed optimized build.
 
 The runner prints its temporary workspace, isolates XDG directories, sets
 NVIM_LOG_FILE, strips Rex tokens and uses disposable Git projects. Trash that
@@ -72,50 +57,25 @@ revision that exports `#nvim`. Only benchmark trusted revisions: Lua runs as you
 per editor and file, then reuses each editor's XDG cache (`startup.*`).
 `--cold` selects startup and creates a fresh `XDG_CACHE_HOME` for every
 launch (`cold.*`). The OS disk cache, XDG state and prebuilt Tree-sitter
-cache are unaffected. Older reports recorded only one cold sample per file.
+cache are unaffected.
+The paired column is the median of candidate minus baseline per round.
+Positive means slower. A dash indicates insufficient data, not zero.
+Check skips and pass counts. Historical reports don't enter paired results.
+Use the same power mode and compare profiled runs only with other
+`--profile` runs. Test the runner with `python -B -m unittest discover -s bench/nvim`.
 
-The paired column shows the median of per-round differences (nvim minus
-baseline or clean). Positive times mean slower launches or operations.
-Repeated events within one launch contribute their median. JSON records
-round and launch position. Incomplete pairs, pass counts and historical
-`--compare` data never enter paired results. A dash means fewer than two
-complete pairs. Use `python -B -m unittest discover -s bench/nvim` to test
-the measurement logic.
+### Suites
 
-`--profile` adds startup traces in the workspace and timings from launch to the
-driver (wrapper plus early Neovim), driver to VimEnter, and VimEnter to scheduled
-redraw. PTY delivery is only included in the overall time. Compare profiled
-runs with other profiled runs because tracing adds overhead.
-
-- **startup**: process launch to a terminal marker after the first scheduled
-  VimEnter redraw at 132x38. Not full language readiness or real Rex paint
-  time.
-  Full runs include directories, multiple files, large Lua, Nix, Typst,
-  Markdown, Python, C++, HTML, TypeScript and Lean (local toolchain only).
-  `main.cpp` is an existing file. `test.cpp` measures opening a new C++ buffer.
-  `main.ts` is a plain TypeScript control without a TypeScript parser or language server.
-- **editing**: typing and undo, scroll, multicursors, splits, large scratch
-  buffers, statusline/tabline evaluation, Lua heap, editor RSS and process
-  CPU over half-second waits. Child processes are excluded. Short waits can
-  include deferred setup and are not steady-state battery measurements.
-- **navigation**: mini.files with Git and symlinks, hunks and Mini pickers including diagnostics.
-- **language**: Lua server readiness after the initial 120 ms delay, requests,
-  completion menu and acceptance, diagnostics, StyLua and Conform. For repeated
-  menus, LspRequest events split the time before sending, waiting for a reply,
-  and observing the popup (5 ms polling). These are client-observed durations,
-  not server CPU times. The
-  1,000-item Tab test isolates the default config mapping, not end-to-end completion.
-- **custom**: prompt cancellation, mini.clue, native Typst commands, first
-  Markdown decorations and mocked Rex snapshot logic (no actual session I/O).
-- **readiness**: default config and its A/B baseline only. Fresh PTYs receive
-  `i(`, Space-e or Space at 50, 150 and 250 ms after the marker. Pass counts
-  reflect the pair, mini.files or mini.clue visible 600 ms after the input
-  target. Misses are measurements, not harness errors.
-
-Compare medians across repeated runs on the same machine and power mode.
-Quick runs are smoke tests, not reliable tail estimates. JSON includes raw
-samples, skips, errors and editor versions. A dash means no observation,
-not zero. Inspect skips before comparing. The before column uses only prior nvim data.
+- `startup`: launch to the first scheduled VimEnter redraw marker, not
+  language readiness or screen paint. Use `test.cpp` for a new file and
+  `main.cpp` for an existing one.
+- `readiness`: checks pairs, mini.files and mini.clue after early input.
+  Misses count as measurements, not harness failures.
+- `editing`: typing, scrolling, splits, bars and resource use. CPU and RSS
+  exclude child processes.
+- `navigation`: mini.files, Git hunks and pickers.
+- `language`: Lua LSP readiness, completion, diagnostics and formatting.
+- `custom`: prompts, mini.clue, Typst commands, Markdown and mocked Rex snapshots.
 
 ### Interactive startup in Rex
 
@@ -144,15 +104,7 @@ editor startup in an existing terminal, not tab creation or shell startup.
 
 ### Focused profiling
 
-Run these probes with the packaged editor on PATH. All use disposable PTYs:
-
-```sh
-NVIM_LOG_FILE=/tmp/nvim-scale.log python -B bench/nvim/run.py --suite scale --runs 1
-NVIM_LOG_FILE=/tmp/nvim-bars.log python -B bench/nvim/run.py --suite bars --runs 1
-NVIM_LOG_FILE=/tmp/nvim-brackets.log python -B bench/nvim/run.py --suite brackets --files notes.typ main.cpp
-NVIM_LOG_FILE=/tmp/nvim-loader.log python -B bench/nvim/run.py --suite startup --files empty main.typ main.cpp --pre-cmd 'lua vim.loader.enable=function() end'
-NVIM_LOG_FILE=/tmp/nvim-churn.log python -B bench/nvim/run.py --suite churn --runs 1
-```
+Choose a probe with `--suite NAME`:
 
 - `scale`: isolates Ctrl-N fallback for the prefix `seq` with 1/10/30/100
   listed buffers. Times until the next timer callback (1 ms minimum), not
@@ -177,11 +129,10 @@ trusted document before and after disabling semantic tokens. Files open
 read-only with modelines disabled. JSON reports include changed characters
 by line and byte column, so keep the results private.
 
-Run the writing suite with the packaged Neovim on PATH:
+### Writing
 
 ```sh
-NVIM_LOG_FILE=/tmp/nvim-writing.log python -B bench/nvim/run.py --suite writing
-NVIM_LOG_FILE=/tmp/nvim-writing.log python -B bench/nvim/run.py --suite writing --files paper.typ --quick
+python -B bench/nvim/run.py --suite writing
 ```
 
 The generated fixtures are `paper.typ` (prose and math) and `program.cpp`.
@@ -195,13 +146,7 @@ CPU and resident memory cover Neovim only, excluding language servers.
 The suite does not launch Typst preview.
 
 Set `BENCH_COMPLETION_DELAY` to override mini.completion's delay in milliseconds
-for the writing suite only (including zero). For example, in Nushell:
-
-```nu
-for ms in [0 5 10 15 30] {
-    env $"BENCH_COMPLETION_DELAY=($ms)" NVIM_LOG_FILE=/tmp/nvim-writing.log python -B bench/nvim/run.py --suite writing --runs 1 --output $"/tmp/writing-($ms).json"
-}
-```
+for the writing suite only (including zero).
 
 `typing_requests` and `menu_requests` count completion requests started during
 continuous typing and isolated popup trials respectively, including canceled
@@ -217,18 +162,10 @@ expression at the same positions. It times `normal! ox` plus redraw, not
 just indentation. Matching space counts here do not imply equivalent
 indentation for nested markup or complex C++ constructs.
 
-These tests use the installed editor. To exercise a new package exclusively,
-prepend its bin directory to PATH (e.g. `env PATH="$PWD/result/bin:$PATH" python ...`
-in a POSIX shell). The terminal runner also accepts `--binary` directly.
+### Terminal and query probes
 
-```sh
-python -B bench/terminal.py --queries
-python -B bench/terminal.py --terminal
-python -B bench/nvim/run.py --suite reuse
-python -B bench/nvim/run.py --suite stress
-python -B bench/nvim/run.py --suite startup --files empty test.cpp main.typ --runs 10
-python -B bench/nvim/run.py --suite startup --files main.lua --pre-cmd 'let g:loaded_matchparen = 1'
-```
+Use `python -B bench/terminal.py` with one of these flags. Pass `--binary`
+to test a different editor.
 
 - `--queries`: first lookup per native parser/query in each fresh process,
   plus repeated lookups. Includes discovery and compilation, not execution
@@ -240,6 +177,9 @@ python -B bench/nvim/run.py --suite startup --files main.lua --pre-cmd 'let g:lo
   Local times end at Neovim's scheduled redraw, not rendered pixels; simulated
   times include trace logging and delivery of the PTY marker. Check terminal
   dimensions in the JSON before comparing. Headless has no terminal negotiation.
+
+### Additional run.py options
+
 - `reuse`: opens a second copy of each fixture in-process and checks the first
   two Mini.ai `g[f` jumps to enclosing C++ functions. Excludes asynchronous language server readiness.
 - `stress`: compares long-line scroll and bracket redraws across 2,300-line
