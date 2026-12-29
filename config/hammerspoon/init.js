@@ -21,6 +21,10 @@ const splits = {
 let pendingTimer;
 let request = 0;
 
+const { trace, warn, flushLog } = require("./hyper-log.js")(hs);
+
+trace("config loaded");
+
 function resolveTarget(id) {
   const app = hs.application.matchingBundleID(id);
   if (!app?.isRunning) return null;
@@ -60,16 +64,19 @@ function withTargets(ids, ready) {
     if (current !== request) return;
     const missing = ids.find((_, index) => !opened[index]);
     if (missing) {
-      console.warn(`Hyper: could not open ${missing}`);
+      warn(`could not open ${missing}`);
       return;
     }
 
     waitUntil(() => {
       const targets = ids.map(resolveTarget);
       return targets.every(Boolean) ? targets : null;
-    }, ready, 10, 0.05, () => console.warn(`Hyper: no window for ${ids.join(", ")}`));
+    }, ready, 10, 0.05, () => warn(`no window for ${ids.join(", ")}`));
   }).catch((error) => {
-    if (current === request) console.error(`Hyper: ${error}`);
+    if (current === request) {
+      trace(`launch failed ${ids.join(", ")}`);
+      console.error(`Hyper: ${error}`);
+    }
   });
 }
 
@@ -91,7 +98,9 @@ function parkRex(app) {
   if (!screen || !frame) return false;
   if (parked(frame, screen)) return true;
   const corner = new HSRect(screen.x + 1 - frame.w, screen.y + screen.h - 1, frame.w, frame.h);
-  return win.moveAndResize(corner, 0) && parked(win.frame, screen);
+  const ok = win.moveAndResize(corner, 0) && parked(win.frame, screen);
+  trace(`park Rex window=${win.id} ok=${ok}`);
+  return ok;
 }
 
 // Recover even after a crash, when there is no saved window reference.
@@ -100,11 +109,14 @@ function recoverRex() {
   for (const win of app?.allWindows ?? []) {
     if (!win.isStandard || win.isMinimized) continue;
     const screen = win.screen?.frame;
-    if (screen && parked(win.frame, screen)) place(win, screen);
+    if (screen && parked(win.frame, screen)) place(win, screen, apps.t);
   }
 }
 recoverRex();
-hs.onShutdown = recoverRex;
+hs.onShutdown = () => {
+  recoverRex();
+  flushLog();
+};
 
 const openTimewarrior = require("./dashboard.js")(hs, apps.t);
 
@@ -119,16 +131,18 @@ function hideOthers(ids) {
   }
 }
 
-function place(win, frame) {
+function place(win, frame, id) {
   const current = win.frame;
   if (current && ["x", "y", "w", "h"].every((key) => current[key] === frame[key])) return;
-  if (!win.moveAndResize(frame, 0)) console.warn(`Hyper: could not resize window ${win.id}`);
+  if (!win.moveAndResize(frame, 0)) warn(`could not resize ${id} window=${win.id} from=${current?.x},${current?.y}`);
+  else trace(`resized ${id} window=${win.id}`);
 }
 
 function arrange(ids, split) {
   // Capture the focused display before a missing app is opened.
   const splitFrame = split ? hs.screen.main()?.frame : null;
   withTargets(ids, ([left, right]) => {
+    trace(`target ${ids[0]} window=${left.win.id}` + (right ? ` + ${ids[1]} window=${right.win.id}` : ""));
     if (right) {
       left.app.unhide();
       right.app.unhide();
@@ -137,37 +151,46 @@ function arrange(ids, split) {
     if (right?.win.isMinimized) right.win.isMinimized = false;
     // App-level activation can raise a different window than the one we resize.
     if (!(left.app.isActive && left.win.isFocused) && !left.win.focus()) {
-      console.warn(`Hyper: could not focus window ${ids[0]}`);
+      warn(`could not focus ${ids[0]} window=${left.win.id}`);
       return;
     }
 
     if (right && splitFrame) {
       const { x, y, w, h } = splitFrame;
       const leftWidth = Math.round(w * split.ratio);
-      place(left.win, new HSRect(x, y, leftWidth, h));
-      place(right.win, new HSRect(x + leftWidth, y, w - leftWidth, h));
+      place(left.win, new HSRect(x, y, leftWidth, h), ids[0]);
+      place(right.win, new HSRect(x + leftWidth, y, w - leftWidth, h), ids[1]);
     } else if (!right) {
       const frame = left.win.screen?.frame;
-      if (frame) place(left.win, frame);
+      if (frame) place(left.win, frame, ids[0]);
+      else warn(`no screen for ${ids[0]} window=${left.win.id}`);
     }
 
     // Hiding the previous app before macOS transfers focus can fail silently.
-    waitUntil(() => left.app.isActive, () => hideOthers(ids), 0.5, 0.005,
-      () => console.warn(`Hyper: ${ids[0]} did not become frontmost`));
+    waitUntil(() => left.app.isActive, () => {
+      trace(`frontmost ${ids[0]} window=${left.win.id} focused=${left.win.isFocused}`);
+      hideOthers(ids);
+    }, 0.5, 0.005, () => warn(`${ids[0]} did not become frontmost; active=${hs.application.frontmost()?.bundleID}`));
   });
 }
 
 // nix-darwin remaps Right Option to F19. Hold it to enter the Hyper layer.
 const hyper = hs.hotkey.createModal();
-hyper.bind([], "w", () => openTimewarrior());
+function bind(key, action) {
+  hyper.bind([], key, () => {
+    trace(`Hyper-${key} from=${hs.application.frontmost()?.bundleID}`);
+    return action();
+  });
+}
+bind("w", () => openTimewarrior());
 for (const [key, id] of Object.entries(apps)) {
-  hyper.bind([], key, () => arrange([id]));
+  bind(key, () => arrange([id]));
 }
 for (const [key, split] of Object.entries(splits)) {
-  hyper.bind([], key, () => arrange([split.left, split.right], split));
+  bind(key, () => arrange([split.left, split.right], split));
 }
-if (!hs.hotkey.bind([], "f19", () => hyper.enter(), () => hyper.exit())) {
-  console.error("Hyper: could not bind F19");
+if (!hs.hotkey.bind([], "f19", () => { hyper.enter(); trace("F19 down"); }, () => { hyper.exit(); trace("F19 up"); })) {
+  warn("could not bind F19");
 }
 
 require("./timewarrior.js")(openTimewarrior);

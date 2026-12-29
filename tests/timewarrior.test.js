@@ -4,7 +4,20 @@ const { spawnSync } = require("node:child_process");
 const setupTimewarrior = require("../config/hammerspoon/timewarrior.js");
 
 function loadConfig(hs, context) {
+  hs.application.frontmost = () => ({ bundleID: "com.hnc.Discord" });
+  const doAfter = hs.timer?.doAfter;
+  hs.timer ??= {};
+  hs.timer.doAfter = (seconds, fn) => {
+    if (seconds !== 0.05) return doAfter(seconds, fn);
+    context.flush = fn;
+    return {};
+  };
+  hs.fs.attributes = () => ({ size: context.log?.length ?? 0 });
+  hs.fs.read = () => context.log;
+  hs.fs.append = (_, lines) => { context.log = (context.log ?? "") + lines; return true; };
+  hs.fs.write = (_, lines) => { context.log = lines; return true; };
   const load = name => {
+    if (name === "./hyper-log.js") return require("../config/hammerspoon/hyper-log.js");
     if (name === "./timewarrior.js") return context.setup ?? (() => {});
     assert.equal(name, "./dashboard.js");
     return require("../config/hammerspoon/dashboard.js");
@@ -21,7 +34,7 @@ test("Rex parking, normal layouts, recovery and native hiding fallback", async (
   const screens = [screen];
   const corner = new HSRect(-1469, 916, 1470, 923);
   const win = {
-    screen, frame: corner, isStandard: true, isFocused: true,
+    id: 5485, screen, frame: corner, isStandard: true, isFocused: true,
     moveAndResize(frame, duration) {
       assert.equal(duration, 0);
       this.frame = frame.y === 955 ? new HSRect(frame.x, 916, frame.w, frame.h) : frame;
@@ -79,6 +92,9 @@ test("Rex parking, normal layouts, recovery and native hiding fallback", async (
   assert.equal(requests.length, 1);
   keys.t();
   assert.deepEqual(win.frame, screen.frame);
+  ctx.flush();
+  assert.match(ctx.log, /Hyper-t from=com.hnc.Discord/);
+  assert.match(ctx.log, /frontmost com.superlogical.rex window=5485 focused=true/);
   away();
   keys.n();
   assert.deepEqual(win.frame, new HSRect(0, 33, 882, 923));
@@ -95,6 +111,12 @@ test("Rex parking, normal layouts, recovery and native hiding fallback", async (
   win.moveAndResize = () => false;
   away();
   assert.equal(hides, 3);
+  ctx.log = "old entry\n".repeat(30000);
+  win.frame = corner;
+  keys.t();
+  ctx.flush();
+  assert(ctx.log.length < 256 * 1024);
+  assert.match(ctx.log, /could not resize com.superlogical.rex window=5485/);
 });
 
 test("launcher toggles only for Hyper-W or hidden panels and keeps the latest report", async () => {

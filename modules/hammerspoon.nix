@@ -16,6 +16,7 @@
       [
         "Hammerspoon2/init.js"
         "Hammerspoon2/dashboard.js"
+        "Hammerspoon2/hyper-log.js"
         "Hammerspoon2/timewarrior.js"
       ]
       (name: {
