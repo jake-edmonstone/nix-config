@@ -19,7 +19,7 @@ in
         # Host modules can override the default personal identity.
         user = {
           name = lib.mkDefault "jake-edmonstone";
-          email = lib.mkDefault "jbedmonstone@gmail.com";
+          email = lib.mkDefault "jake@edmonstone.ca";
         };
         # core.editor is unset: modules/neovim.nix already sets
         # EDITOR=nvim, and git falls back to $EDITOR when core.editor is unset.
