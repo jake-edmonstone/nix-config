@@ -10,6 +10,7 @@ in
     enableNushellIntegration = false;
 
     settings = {
+      update.method = "never";
       disableStartupPopups = true;
       promptToReturnFromSubprocess = false;
       gui = {
@@ -38,7 +39,7 @@ in
       git = {
         diffRenderers = [
           {
-            command = "delta --paging=never --line-numbers --hyperlinks --hyperlinks-file-link-format=\"lazygit-edit://{path}:{line}\"";
+            command = ''delta --paging=never --hyperlinks --hyperlinks-file-link-format="lazygit-edit://{path}:{line}"'';
           }
         ];
       };
