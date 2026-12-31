@@ -27,6 +27,9 @@ let
       background = "#282A36";
       currentLine = "#44475A";
       currentLineSolid = "#353747";
+      cursorLine = "#2E303E";
+      statuslineForeground = "#ABB2BF";
+      statuslineModeForeground = "#191A21";
       selection = "#44475A";
       foreground = "#F8F8F2";
       comment = "#6272A4";

@@ -2,40 +2,95 @@ local api, ts = vim.api, vim.treesitter
 local render = require("util.pick.render")
 local M = {}
 
-local hunk_range = "()│ +()%-%d+,?%d* +()%+%d+,?%d*() +│()"
+local signs = { ["+"] = "MiniDiffSignAdd", ["-"] = "MiniDiffSignDelete", ["~"] = "MiniDiffSignChange" }
 
-local function hunk_label(item)
-  local _, finish = item.text:find(hunk_range)
-  if not finish then return item.text end
-  local label = item.text:sub(1, finish) .. " "
-  local removed
+local function prepare(item)
+  local added, removed, snippet, need_code = false, false, nil, true
   for i = 2, #item.hunk do
-    local sign, code = item.hunk[i]:match("^([+-])%s*(%S.*)")
-    if sign == "+" then return label .. "+ " .. code end
-    if sign == "-" and not removed then removed = code end
-  end
-  return removed and (label .. "- " .. removed) or item.text
-end
-
--- MiniExtra indexes the hunk header, but our rows display the changed code.
--- MiniPick supplies separate string arrays for normal and case-folded searches.
-function M.hunk_match()
-  local cache = setmetatable({}, { __mode = "k" })
-  return function(strings, inds, query)
-    if not cache[strings] then
-      local fold = vim.o.ignorecase and (not vim.o.smartcase or not table.concat(query):find("%u"))
-      cache[strings] = vim.tbl_map(function(item)
-        local text = hunk_label(item)
-        return fold and vim.fn.tolower(text) or text
-      end, MiniPick.get_picker_items())
+    local line = item.hunk[i]
+    local sign = line:sub(1, 1)
+    if sign == "+" or sign == "-" then
+      if not added and not removed then item.lnum = math.max(1, item.lnum + i - 2) end
+      added = added or sign == "+"
+      removed = removed or sign == "-"
+      -- Classify the whole hunk, but show code from the edit Enter jumps to.
+      if need_code and (not snippet or sign == "+") then
+        local code = line:match("^[+-]%s*(%S.*)")
+        if code then
+          snippet = code
+          if sign == "+" then need_code = false end
+        end
+      end
+    elseif sign == " " and (added or removed) then
+      need_code = false
     end
-    return MiniPick.default_match(cache[strings], inds, query)
+    if not need_code and added and removed then break end
   end
+  local sign = added and (removed and "~" or "+") or "-"
+  local path = item.path:gsub("%c", " ")
+  item.text = ("%s:%d │ %s %s"):format(path, item.lnum, sign, snippet or "[whitespace]")
 end
 
-local function diff_background(buf, row, col, sign)
-  -- Paint only the background above MiniPickMatchCurrent (201).
-  api.nvim_buf_set_extmark(buf, render.labels, row, col, {
+-- Git C-quotes paths with control characters, quotes or backslashes even with quotePath=false.
+local escapes = { a = "\a", b = "\b", t = "\t", n = "\n", v = "\v", f = "\f", r = "\r" }
+local function patch_path(line)
+  local path = line:sub(5):gsub("\t$", "")
+  if path:sub(1, 1) == '"' then
+    path = path:sub(2, -2):gsub(
+      "\\([0-7]?[0-7]?.)",
+      function(c) return escapes[c] or (#c == 3 and string.char(tonumber(c, 8))) or c end
+    )
+  end
+  return path:match("^[ab]/(.+)$")
+end
+
+-- Build searchable labels from changed code before MiniPick indexes the items.
+function M.parse(lines)
+  local items, path, item = {}
+  for _, line in ipairs(lines) do
+    if line:find("^diff %-%-") then
+      path, item = nil, nil
+    elseif line:find("^@@ ") then
+      local start = line:match("^@@ %-%d+,?%d* %+(%d+),?%d* @@")
+      if path and start then
+        item = { path = path, lnum = tonumber(start), hunk = { line } }
+        items[#items + 1] = item
+      end
+    elseif item then
+      item.hunk[#item.hunk + 1] = line
+    elseif line:find("^%-%-%- ") or line:find("^%+%+%+ ") then
+      path = patch_path(line) or path -- Deletions have +++ /dev/null.
+    end
+  end
+  for _, hunk in ipairs(items) do
+    prepare(hunk)
+  end
+  return items
+end
+
+function M.pick()
+  local root = vim.fs.root(vim.fn.getcwd(), ".git")
+  if not root then return vim.notify("Not in a Git repository", vim.log.levels.WARN) end
+  return MiniPick.builtin.cli({
+    command = {
+      "git",
+      "-c",
+      "core.quotePath=false",
+      "diff",
+      "--default-prefix",
+      "--no-color",
+      "--no-ext-diff",
+      "-U3",
+      "--",
+      ".",
+    },
+    postprocess = M.parse,
+  }, { source = { name = "Unstaged Git hunks", cwd = root, show = M.show, preview = M.preview } })
+end
+
+local function highlight_change(buf, row, sign)
+  render.mark(buf, row, 0, 1, signs[sign])
+  api.nvim_buf_set_extmark(buf, render.labels, row, 0, {
     end_row = row + 1,
     end_col = 0,
     hl_eol = true,
@@ -44,21 +99,14 @@ local function diff_background(buf, row, col, sign)
   })
 end
 
-function M.hunks(buf, items, query)
+function M.show(buf, items, query)
   local highlight = render.snippets(buf, {})
-  local entries = vim.tbl_map(function(item) return { path = item.path, text = hunk_label(item) } end, items)
-  for i, line in ipairs(render.show(buf, entries, query, true)) do
-    local start, minus, plus, stop, finish = line:match(hunk_range)
-    if minus then
-      render.mark(buf, i - 1, start - 1, minus - 1, "Comment")
-      render.mark(buf, i - 1, minus - 1, plus - 2, "MiniDiffSignDelete")
-      render.mark(buf, i - 1, plus - 1, stop - 1, "MiniDiffSignAdd")
-      render.mark(buf, i - 1, stop - 1, finish - 1, "Comment")
-      local sign = line:sub(finish + 1, finish + 1)
-      if sign == "+" or sign == "-" then
-        diff_background(buf, i - 1, finish, sign)
-        highlight(items[i].path, line, i - 1, finish + 3)
-      end
+  for i, line in ipairs(render.show(buf, items, query, true)) do
+    local start, pos, sign = line:match("():%d+ │ ()([+~-]) ", #items[i].path + 1)
+    if pos then
+      render.mark(buf, i - 1, start - 1, pos - 1, "Comment")
+      render.mark(buf, i - 1, pos - 1, pos, signs[sign])
+      highlight(items[i].path, line, i - 1, pos + 2)
     end
   end
 end
@@ -71,11 +119,12 @@ local function highlight_hunk(buf, item)
   local remaining = render.max_marks
   for _, sign in ipairs({ "-", "+" }) do
     local lines, rows = {}, {}
-    for i, line in ipairs(item.hunk) do
+    for i = 2, #item.hunk do
+      local line = item.hunk[i]
       local prefix = line:sub(1, 1)
       if prefix == sign or prefix == " " then
         lines[#lines + 1] = line:sub(2)
-        rows[#lines] = (prefix == sign or sign == "+") and (#item.header + i - 1) or false
+        rows[#lines] = (prefix == sign or sign == "+") and (i - 2) or false
       end
     end
     remaining = render.syntax(buf, lang, lines, rows, 1, remaining)
@@ -87,19 +136,15 @@ end
 function M.preview(buf, item)
   api.nvim_buf_clear_namespace(buf, render.labels, 0, -1)
   api.nvim_buf_clear_namespace(buf, render.ns, 0, -1)
-  api.nvim_buf_set_lines(buf, 0, -1, false, vim.list_extend(vim.deepcopy(item.header), item.hunk))
+  api.nvim_buf_set_lines(buf, 0, -1, false, vim.list_slice(item.hunk, 2))
   local bytes = 0
   for _, line in ipairs(item.hunk) do
     bytes = bytes + #line
-    if #item.hunk > 500 or #line > 2000 or bytes > render.max_bytes then
-      ts.stop(buf)
-      return
-    end
+    if #item.hunk > 500 or #line > 2000 or bytes > render.max_bytes then return end
   end
-  ts.start(buf, "diff")
-  for i, line in ipairs(item.hunk) do
-    local sign = line:sub(1, 1)
-    if sign == "+" or sign == "-" then diff_background(buf, #item.header + i - 1, 0, sign) end
+  for i = 2, #item.hunk do
+    local sign = item.hunk[i]:sub(1, 1)
+    if sign == "+" or sign == "-" then highlight_change(buf, i - 2, sign) end
   end
   local ok, complete = pcall(highlight_hunk, buf, item)
   if not ok or not complete then api.nvim_buf_clear_namespace(buf, render.ns, 0, -1) end

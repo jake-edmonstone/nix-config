@@ -41,9 +41,14 @@ local function check_picker_colors()
 		return table.concat({ path, "1", "1", text }, "\0")
 	end
 	local grep = render.locations()
-	grep(buf, { entry("a│1│2│file.lua", "local x = 2"), entry("b.cpp", "int x = 2;") }, {})
-	assert(has(0, "@keyword.lua") and has(1, "Number"))
-	assert(not has(1, "@type.builtin.cpp"), "grep initialized a cold parser")
+	grep(buf, {
+		entry("a│1│2│file.lua", "local x = 2"),
+		entry("b.cpp", "int x = 2;"),
+		entry("c.unknown", "plain text"),
+		entry("d.typ", "#let x = 123"),
+	}, {})
+	assert(has(0, "@keyword.lua") and has(1, "@type.builtin.cpp", "int"))
+	assert(has(2, "Number") and has(3, "@number.typst", "123"))
 	grep(buf, {}, {})
 	assert(#api.nvim_buf_get_extmarks(buf, ns, 0, -1, {}) == 0)
 	local source = api.nvim_get_current_buf()
@@ -108,66 +113,85 @@ local function check_picker_colors()
 	assert(#marks == (marks[#marks][2] + 1) * per_row, "budget left a partially highlighted row")
 	assert(has(39, "Number", "1"))
 
-	local item = {
-		path = "a.lua",
-		text = "a.lua │ -1 +1   │ function example()",
-		header = {},
-		hunk = { "@@ -1 +1 @@", "-local x = 1", "+local x = 2" },
-	}
-	render.hunks(buf, { item }, {})
-	assert(has(0, "MiniDiffSignDelete") and has(0, "MiniDiffSignAdd"))
-	assert(has(0, "PickerDiffAdd") and has(0, "@keyword.lua"))
+	local hunks = require("util.pick.hunks")
+	local items = hunks.parse({
+		"diff --git a/a.lua b/a.lua", "--- a/a.lua", "+++ b/a.lua",
+		"@@ -1 +1 @@ function example()", "-local x = 1", "+local x = 2",
+		"@@ -19,2 +23,1 @@", " context", "-  return x",
+		"@@ -30,1 +33,3 @@", " context", "+", "+return x",
+		"diff --git a/odd:12 │ + old.lua b/odd:12 │ + old.lua",
+		"--- a/odd:12 │ + old.lua\t", "+++ b/odd:12 │ + old.lua\t",
+		"@@ -5,2 +5,2 @@", "-first", " context", "+later",
+		"@@ -7,0 +8 @@", "+  ",
+		"diff --git a/deleted.lua b/deleted.lua", "--- a/deleted.lua", "+++ /dev/null",
+		"@@ -1 +0,0 @@", "-gone",
+		"diff --git a/binary b/binary", "Binary files a/binary and b/binary differ",
+		"diff --git a/new b/new", "--- /dev/null", [=[+++ "b/é\t\"new.lua"]=],
+		"@@ -0,0 +1 @@", "+++ b/not-a-header",
+	})
+	assert(#items == 7)
+	local item = items[1]
+	assert(item.text == "a.lua:1 │ ~ local x = 2")
+	assert(items[2].text == "a.lua:24 │ - return x")
+	assert(items[3].text == "a.lua:34 │ + return x")
+	assert(items[4].text == "odd:12 │ + old.lua:5 │ ~ first")
+	assert(items[5].text:find("+ [whitespace]", 1, true))
+	assert(items[6].path == "deleted.lua" and items[6].lnum == 1)
+	assert(items[7].path == "é\t\"new.lua" and items[7].hunk[2] == "+++ b/not-a-header")
+	hunks.show(buf, items, {})
+	assert(has(0, "MiniDiffSignChange", "~") and has(0, "@keyword.lua") and not has(0, "PickerDiffAdd"))
+	assert(not has(0, "PickerDiffDelete"))
+	assert(has(1, "MiniDiffSignDelete", "-") and has(1, "@keyword.return.lua") and not has(1, "PickerDiffDelete"))
+	assert(has(2, "MiniDiffSignAdd", "+") and not has(2, "PickerDiffAdd"))
+	assert(has(3, "MiniDiffSignChange", "~"))
+	hunks.preview(buf, item)
+	assert(vim.deep_equal(api.nvim_buf_get_lines(buf, 0, -1, false), { "-local x = 1", "+local x = 2" }))
+	assert(has(0, "@keyword.lua") and has(1, "@keyword.lua"))
+	assert(has(0, "PickerDiffDelete") and has(1, "PickerDiffAdd"))
+	assert(has(0, "MiniDiffSignDelete", "-") and has(1, "MiniDiffSignAdd", "+"))
+	assert(not vim.treesitter.highlighter.active[buf], "preview should only parse source snippets")
 	for _, mark in ipairs(api.nvim_buf_get_extmarks(buf, -1, 0, -1, { details = true })) do
 		local d = mark[4]
-		if d.hl_group == "PickerDiffAdd" then
-			assert(d.hl_eol and d.end_row == 1 and d.end_col == 0 and d.priority > 201)
+		if d.hl_group == "PickerDiffAdd" or d.hl_group == "PickerDiffDelete" then
+			assert(d.hl_eol and d.end_row == mark[2] + 1 and d.end_col == 0)
 			local color = api.nvim_get_hl(0, { name = d.hl_group, link = false })
 			assert(color.bg and not color.fg)
 		end
 	end
-	assert(api.nvim_buf_get_lines(buf, 0, 1, false)[1]:find("+ local x = 2", 1, true))
-	local get_items = MiniPick.get_picker_items
-	MiniPick.get_picker_items = function() return { item } end
-	local match = render.hunk_match()
-	local strings = { item.text }
-	assert(vim.deep_equal(match(strings, { 1 }, { "x", "2" }), { 1 }))
-	assert(#match(strings, { 1 }, { "x", "1" }) == 0)
-	MiniPick.get_picker_items = get_items
-	render.hunks(buf, { { path = item.path, text = item.text, hunk = { "@@ -1 +0,0 @@", "-  return x" } } }, {})
-	assert(api.nvim_buf_get_lines(buf, 0, 1, false)[1]:find("- return x", 1, true))
-	assert(has(0, "PickerDiffDelete") and has(0, "@keyword.return.lua"))
-	render.preview(buf, item)
-	assert(has(1, "@keyword.lua") and has(2, "@keyword.lua"))
-	assert(has(1, "PickerDiffDelete") and has(2, "PickerDiffAdd"))
 	item.hunk = { "@@ -1,2 +1,2 @@", " local x = 1", "-return x", "+return x + 1" }
-	render.preview(buf, item)
+	hunks.preview(buf, item)
 	local keywords = 0
 	for _, mark in ipairs(api.nvim_buf_get_extmarks(buf, ns, 0, -1, { details = true })) do
-		if mark[2] == 1 and mark[4].hl_group == "@keyword.lua" then keywords = keywords + 1 end
+		if mark[2] == 0 and mark[4].hl_group == "@keyword.lua" then keywords = keywords + 1 end
 	end
 	assert(keywords == 1, "context should be highlighted once")
 
 	item.path, item.hunk = "b.cpp", { "@@ -0,0 +1 @@", "+int x = 2;" }
-	render.preview(buf, item)
-	grep(buf, { entry("b.cpp", "int x = 2;") }, {})
-	assert(has(0, "@type.builtin.cpp"), "preview did not warm grep")
+	hunks.preview(buf, item)
+	assert(has(0, "@type.builtin.cpp", "int"))
 	local called = false
 	vim.treesitter.get_string_parser = function() called = true end
 	grep(buf, { entry("a.lua", ""), entry("a.lua", " \t ") }, {})
 	vim.treesitter.get_string_parser = parse
 	assert(not called, "blank lines should not be parsed")
-	vim.treesitter.get_string_parser = function() error("parser unavailable") end
-	grep(buf, { entry("b.cpp", "int x = 2;") }, {})
+	local failures = 0
+	vim.treesitter.get_string_parser = function(text, lang, ...)
+		if lang ~= "cpp" then return parse(text, lang, ...) end
+		failures = failures + 1
+		error("parser unavailable")
+	end
+	grep(buf, { entry("b.cpp", "int x;"), entry("c.cpp", "int y;"), entry("ok.typ", "#let y = 3") }, {})
 	assert(has(0, "Number") and not has(0, "@type.builtin.cpp"))
-	render.preview(buf, item)
+	assert(failures == 1 and has(2, "@number.typst", "3"))
+	hunks.preview(buf, item)
 	vim.treesitter.get_string_parser = parse
-	assert(api.nvim_buf_get_lines(buf, 1, 2, false)[1] == "+int x = 2;")
+	assert(api.nvim_buf_get_lines(buf, 0, 1, false)[1] == "+int x = 2;")
 	for i = 2, 81 do item.hunk[i] = "+" .. ("x+1;"):rep(30) end
-	render.preview(buf, item)
+	hunks.preview(buf, item)
 	assert(#api.nvim_buf_get_extmarks(buf, ns, 0, -1, {}) == 0, "dense hunk retained partial syntax")
 	for i = 2, 501 do item.hunk[i] = "+int x;" end
-	render.preview(buf, item)
-	assert(api.nvim_buf_line_count(buf) == 501 and not has(1, "PickerDiffAdd"))
+	hunks.preview(buf, item)
+	assert(api.nvim_buf_line_count(buf) == 500 and not has(0, "PickerDiffAdd"))
 	assert(not vim.treesitter.highlighter.active[buf], "oversized preview retained diff highlighter")
 	api.nvim_buf_delete(buf, { force = true })
 	vim.bo.filetype = ""

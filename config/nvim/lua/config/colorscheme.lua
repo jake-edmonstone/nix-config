@@ -8,11 +8,17 @@ local purple = palette.purple
 local cyan = palette.cyan
 local pink = palette.pink
 
-local white = is_dark and "#ABB2BF" or palette.foreground
-local black = is_dark and "#191A21" or palette.background
+local status_fg = palette.statuslineForeground or palette.foreground
+local mode_fg = palette.statuslineModeForeground or palette.background
 
 local overrides = {
-  CursorLine = { bg = is_dark and "#2E303E" or palette.currentLineSolid },
+  CursorLine = { bg = palette.cursorLine or palette.currentLineSolid },
+  MiniDiffSignAdd = { fg = green },
+  MiniDiffSignChange = { fg = cyan },
+  MiniDiffSignDelete = { fg = palette.red },
+  Added = { link = "MiniDiffSignAdd" },
+  Changed = { link = "MiniDiffSignChange" },
+  Removed = { link = "MiniDiffSignDelete" },
   NormalFloat = { bg = "NONE", ctermbg = "NONE" },
 
   TabLineFill = { fg = "NONE" },
@@ -28,10 +34,6 @@ local overrides = {
 }
 
 if is_dark then
-  overrides.MiniDiffSignAdd = { link = "GitSignsAdd" }
-  overrides.MiniDiffSignChange = { link = "GitSignsChange" }
-  overrides.MiniDiffSignDelete = { link = "GitSignsDelete" }
-
   -- Match Delta's diff backgrounds.
   overrides.DiffAdd = { bg = palette.diffAdd, fg = palette.foreground }
   overrides.DiffDelete = { bg = palette.diffDelete, fg = palette.foreground }
@@ -74,12 +76,12 @@ local function apply_highlights()
     Command = cyan,
     Other = cyan,
   }) do
-    vim.api.nvim_set_hl(0, "MiniStatuslineMode" .. mode, { fg = black, bg = color, bold = true })
+    vim.api.nvim_set_hl(0, "MiniStatuslineMode" .. mode, { fg = mode_fg, bg = color, bold = true })
     vim.api.nvim_set_hl(0, "StatuslineAccent" .. mode, { fg = color })
   end
   vim.api.nvim_set_hl(0, "StatuslineModified", { fg = yellow, bold = true })
-  vim.api.nvim_set_hl(0, "StatuslinePath", { fg = white })
-  vim.api.nvim_set_hl(0, "StatuslineFilename", { fg = white, bold = true })
+  vim.api.nvim_set_hl(0, "StatuslinePath", { fg = status_fg })
+  vim.api.nvim_set_hl(0, "StatuslineFilename", { fg = status_fg, bold = true })
   vim.api.nvim_set_hl(0, "TablineIndicator", { fg = purple })
   vim.api.nvim_set_hl(0, "TablineSeparator", { fg = palette.comment })
   for _, state in ipairs({ "Current", "Visible", "Hidden" }) do

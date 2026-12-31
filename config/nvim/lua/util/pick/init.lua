@@ -1,7 +1,6 @@
 local api, ts = vim.api, vim.treesitter
 local render = require("util.pick.render")
-local hunks = require("util.pick.hunks")
-local M = { hunks = hunks.hunks, hunk_match = hunks.hunk_match, preview = hunks.preview }
+local M = {}
 
 -- Read byte offsets after MiniPick expands tabs and prepends icons.
 local function location(item, line, source_buf)

@@ -1,7 +1,6 @@
 local api, ts = vim.api, vim.treesitter
 local ns = api.nvim_create_namespace("picker_syntax")
 local labels = api.nvim_create_namespace("picker_labels")
-local languages = require("config.treesitter")
 -- Parsing and placing extmarks block picker input. Bound both the amount of
 -- source text and the number of captures, since even short diffs can be dense.
 local max_bytes, max_marks = 16384, 2048
@@ -23,7 +22,6 @@ local function syntax(buf, lang, lines, rows, offset, remaining, spans)
   local text = table.concat(lines, "\n")
   local parser = ts.get_string_parser(text, lang)
   local root = parser:parse()[1]:root()
-  languages.mark_warm(lang)
   for id, node, meta in query:iter_captures(root, text) do
     local capture = query.captures[id]
     if capture:sub(1, 1) ~= "_" and capture ~= "spell" and capture ~= "nospell" then
@@ -64,14 +62,13 @@ end
 
 local function snippets(buf, langs, previous, visible)
   local remaining, bytes = max_marks, 0
+  local failed = {}
   return function(key, line, row, code)
     if remaining == 0 or #line - code >= 300 then return end
     if not line:find("%S", code) then return end
     if langs[key] == nil then langs[key] = language(key) or false end
     local lang = langs[key]
-    -- Don't load new grammars while filtering. Uncached queries can still
-    -- trigger synchronous pattern analysis even with the Nix cache.
-    if not languages.is_warm(lang) then return end
+    if not lang or failed[lang] then return end
     bytes = bytes + #line - code + 1
     if bytes > max_bytes then return end
     local text, offset = line:sub(code), code - 1
@@ -97,7 +94,12 @@ local function snippets(buf, langs, previous, visible)
     if ok and left and spans then visible[id] = spans end
     -- Drop only the incomplete row, not the completed rows above it.
     if not ok or not left then api.nvim_buf_clear_namespace(buf, ns, row, row + 1) end
-    remaining = ok and left or 0
+    if ok then
+      remaining = left or 0
+    else
+      -- A query can be installed without its parser. Keep other languages usable.
+      failed[lang] = true
+    end
   end
 end
 
