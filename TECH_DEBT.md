@@ -41,6 +41,17 @@ Commands typed during the asynchronous update survived all five trials.
 - Once stock passes, remove the overlay file and its `flake.nix` import.
   Keep Git asynchronous and run `nix build --no-link .#checks.aarch64-darwin.config`.
 
+## Neovim bracket matching
+
+**Status:** [matchparen.nvim](https://github.com/monkoose/matchparen.nvim)
+avoided 18 synchronous parses in the Typst typing benchmark while retaining
+insert and normal mode highlights. The built-in plugin stalled for about 12 ms.
+
+- Replace the local pin in [Neovim](packages/neovim/default.nix) with
+  `vimPlugins.matchparen-nvim` when available in our nixpkgs revision.
+- Track [Neovim #39855](https://github.com/neovim/neovim/issues/39855).
+  Retest typing and bracket highlighting in both modes before removing the plugin.
+
 ## Neovim Tree-sitter query analysis cache
 
 **Status:** Local Darwin optimization in `packages/neovim/treesitter-cache`. It relies on

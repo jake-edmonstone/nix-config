@@ -1,5 +1,8 @@
 local safely = require("mini.misc").safely
 
+-- Reuse existing trees instead of forcing a synchronous parse on bracket motion.
+require("matchparen").setup()
+
 safely(
   "later",
   function()
