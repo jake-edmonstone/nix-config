@@ -22,6 +22,10 @@ local function check_lsp_pickers()
 end
 
 local function check_picker_colors()
+	for suffix, key in pairs({ Normal = "foreground", Staged = "green", Unstaged = "red", Mixed = "yellow", Ignored = "comment" }) do
+		local hl = api.nvim_get_hl(0, { name = "GitStatus" .. suffix })
+		assert(hl.fg == tonumber(vim.g.theme[key]:sub(2), 16))
+	end
 	local render = require("util.pick")
 	local buf = api.nvim_create_buf(false, true)
 	local ns = api.nvim_create_namespace("picker_syntax")
@@ -114,7 +118,10 @@ local function check_picker_colors()
 	assert(has(39, "Number", "1"))
 
 	local hunks = require("util.pick.hunks")
-	local items = hunks.parse({
+	hunks.show(buf, {}, {})
+	hunks.show(buf, {}, { "x" })
+	assert(vim.deep_equal(api.nvim_buf_get_lines(buf, 0, -1, false), { "" }))
+	local items = require("util.git_hunks")({
 		"diff --git a/a.lua b/a.lua", "--- a/a.lua", "+++ b/a.lua",
 		"@@ -1 +1 @@ function example()", "-local x = 1", "+local x = 2",
 		"@@ -19,2 +23,1 @@", " context", "-  return x",
@@ -281,7 +288,7 @@ local function check()
 	assert(vim.fn.getline(1) == '#import "../course-preamble.typ": *')
 	assert(vim.fn.getline(4) == "  ($$, $$, $$),")
 	vim.cmd.colorscheme(vim.g.colors_name)
-	local tabs = require("config.tabline")
+	local tabs = require("util.tabline")
 	local function color(group)
 		return api.nvim_get_hl(0, { name = group, link = false }).fg
 	end

@@ -90,7 +90,7 @@ return function(b)
       local pick = require("mini.pick")
       local open = pick.builtin[source]
       if source == "git_status" then
-        open = require("util.git_status").pick
+        open = require("util.pick.git_status")
       elseif source == "diagnostic" then
         ns = api.nvim_create_namespace("bench_navigation")
         local items = {}

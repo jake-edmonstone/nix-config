@@ -4,28 +4,60 @@ local api = vim.api
 local entries = require("util.mini-files.entries")
 local git = require("util.git_status")
 local ns = api.nvim_create_namespace("mini_files_git")
-local function set_highlights()
-  local palette = vim.g.theme
-  api.nvim_set_hl(0, "MiniFilesGitNormal", { fg = palette.foreground })
-  api.nvim_set_hl(0, "MiniFilesGitStaged", { fg = palette.green })
-  api.nvim_set_hl(0, "MiniFilesGitUnstaged", { fg = palette.red })
-  api.nvim_set_hl(0, "MiniFilesGitMixed", { fg = palette.yellow })
-  api.nvim_set_hl(0, "MiniFilesGitIgnored", { fg = palette.comment })
-end
 
-local git_status_cache = {}
-local pending_fetches = {}
+local cache = {}
 local cache_timeout = 10
 
+local status_priority = {
+  ["MM"] = 5,
+  ["M "] = 5,
+  [" M"] = 5,
+  ["A "] = 4,
+  ["AM"] = 4,
+  ["AD"] = 4,
+  ["R "] = 3,
+  ["RM"] = 3,
+  ["RD"] = 3,
+  ["??"] = 2,
+  [" D"] = 1,
+  ["D "] = 1,
+}
+
+local function priority(code) return git.is_conflict(code) and 6 or status_priority[code] or 0 end
+
+local function aggregate(content)
+  local map = {}
+  for code, file in git.entries(content) do
+    local path = file:gsub("/$", "")
+    -- A file-to-directory change can produce both a direct record and descendants.
+    local entry = map[path] or {}
+    entry.code = code
+    if (code == "??" or code == "!!") and file:sub(-1) == "/" then entry.inherited = code end
+    map[path] = entry
+    if code ~= "!!" then
+      local staged, unstaged = git.staging(code)
+      for pos in path:gmatch("()/") do
+        local dir = path:sub(1, pos - 1)
+        local state = map[dir] or { code = code }
+        state.staged = state.staged or staged
+        state.unstaged = state.unstaged or unstaged
+        if priority(code) > priority(state.code) then state.code = code end
+        map[dir] = state
+      end
+    end
+  end
+  return map
+end
+
 local function filename_highlight(status, directory_state)
-  if git.is_conflict(status) then return "MiniFilesGitUnstaged" end
-  if status == "!!" then return "MiniFilesGitIgnored" end
+  if git.is_conflict(status) then return "GitStatusUnstaged" end
+  if status == "!!" then return "GitStatusIgnored" end
   local staged, unstaged = git.staging(status)
   if directory_state and directory_state.staged ~= nil then
     staged, unstaged = directory_state.staged, directory_state.unstaged
   end
-  if staged then return unstaged and "MiniFilesGitMixed" or "MiniFilesGitStaged" end
-  return "MiniFilesGitNormal"
+  if staged then return unstaged and "GitStatusMixed" or "GitStatusStaged" end
+  return "GitStatusNormal"
 end
 
 local function fetch_git_status(cwd, callback)
@@ -46,7 +78,7 @@ end
 
 local function update_mini_with_git(buf_id, cwd, git_status)
   vim.schedule(function()
-    local cached = git_status_cache[cwd]
+    local cached = cache[cwd]
     if not cached or cached.status ~= git_status or not api.nvim_buf_is_loaded(buf_id) then return end
 
     if buffer_root(buf_id) ~= cwd then return end
@@ -85,15 +117,15 @@ local function update_mini_with_git(buf_id, cwd, git_status)
 
     for _, row in ipairs(rows) do
       local status = row.status
-      local name_highlight = status and filename_highlight(status, row.directory_state) or "MiniFilesGitNormal"
+      local name_highlight = status and filename_highlight(status, row.directory_state) or "GitStatusNormal"
       local code = status or "  "
       local first, second = code:sub(1, 1), code:sub(2, 2)
-      local first_highlight = first == " " and name_highlight or "MiniFilesGitStaged"
-      local second_highlight = second == " " and name_highlight or "MiniFilesGitUnstaged"
+      local first_highlight = first == " " and name_highlight or "GitStatusStaged"
+      local second_highlight = second == " " and name_highlight or "GitStatusUnstaged"
       if status == "??" or git.is_conflict(status) then
-        first_highlight = "MiniFilesGitUnstaged"
+        first_highlight = "GitStatusUnstaged"
       elseif status == "!!" then
-        first_highlight, second_highlight = "MiniFilesGitIgnored", "MiniFilesGitIgnored"
+        first_highlight, second_highlight = "GitStatusIgnored", "GitStatusIgnored"
       end
       api.nvim_buf_set_extmark(buf_id, ns, row.index, row.prefix_start, {
         virt_text = { { first, first_highlight }, { second, second_highlight }, { " ", name_highlight } },
@@ -120,55 +152,41 @@ local function update_git_status(buf_id)
   local cwd = buffer_root(buf_id)
   if not cwd then return end
 
-  local current_time = os.time()
-  if git_status_cache[cwd] and current_time - git_status_cache[cwd].time < cache_timeout then
-    update_mini_with_git(buf_id, cwd, git_status_cache[cwd].status)
+  local entry = cache[cwd]
+  if entry and entry.waiting then
+    entry.waiting[buf_id] = true
+    return
+  end
+  if entry and os.time() - entry.time < cache_timeout then
+    update_mini_with_git(buf_id, cwd, entry.status)
     return
   end
 
-  -- Several explorer columns can request the same Git status before it returns.
-  if pending_fetches[cwd] then
-    pending_fetches[cwd][buf_id] = true
-    return
-  end
-
-  local waiting = { [buf_id] = true }
-  pending_fetches[cwd] = waiting
+  -- Explorer columns share a request. Invalidation replaces its cache entry.
+  local request = { waiting = { [buf_id] = true } }
+  cache[cwd] = request
   fetch_git_status(cwd, function(content)
-    -- Cache invalidation replaces pending_fetches. An older callback must not
-    -- consume a newer request's waiting buffers.
-    if pending_fetches[cwd] ~= waiting then return end
-    pending_fetches[cwd] = nil
-    if not content then return end
-
-    local status = git.aggregate(content)
-    git_status_cache[cwd] = { time = os.time(), status = status }
-    for waiting_buf in pairs(waiting) do
+    if cache[cwd] ~= request then return end
+    if not content then
+      cache[cwd] = nil
+      return
+    end
+    local status = aggregate(content)
+    cache[cwd] = { time = os.time(), status = status }
+    for waiting_buf in pairs(request.waiting) do
       update_mini_with_git(waiting_buf, cwd, status)
     end
   end)
-end
-
-local function clear_cache()
-  git_status_cache = {}
-  pending_fetches = {}
 end
 
 local M = {}
 
 function M.setup()
   local group = api.nvim_create_augroup("MiniFiles_git", { clear = true })
-  set_highlights()
-
-  api.nvim_create_autocmd("ColorScheme", {
-    group = group,
-    callback = set_highlights,
-  })
-
   api.nvim_create_autocmd("User", {
     group = group,
     pattern = { "MiniFilesExplorerClose", "MiniFilesAction*" },
-    callback = clear_cache,
+    callback = function() cache = {} end,
   })
   api.nvim_create_autocmd("User", {
     group = group,

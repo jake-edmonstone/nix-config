@@ -60,6 +60,11 @@ else
   })
 end
 local function apply_highlights()
+  vim.api.nvim_set_hl(0, "GitStatusNormal", { fg = palette.foreground })
+  vim.api.nvim_set_hl(0, "GitStatusStaged", { fg = green })
+  vim.api.nvim_set_hl(0, "GitStatusUnstaged", { fg = palette.red })
+  vim.api.nvim_set_hl(0, "GitStatusMixed", { fg = yellow })
+  vim.api.nvim_set_hl(0, "GitStatusIgnored", { fg = palette.comment })
   vim.api.nvim_set_hl(0, "PromptFloat", { bg = palette.background })
   vim.api.nvim_set_hl(0, "PromptFloatBorder", { fg = palette.purple, bg = palette.background })
   vim.api.nvim_set_hl(0, "PromptFloatTitle", { fg = palette.background, bg = palette.purple, bold = true })

@@ -66,13 +66,12 @@ end
 local ok, err = xpcall(function()
   vim.o.columns, vim.o.lines = 120, 40
   vim.o.termguicolors = true
-  vim.g.theme = {
-    foreground = "#eeeeee",
-    green = "#22cc22",
-    red = "#ee2222",
-    yellow = "#eeee22",
-    comment = "#888888",
-  }
+  -- --clean skips the colorscheme. Use distinct colors to verify placement.
+  for suffix, color in pairs({
+    Normal = "#eeeeee", Staged = "#22cc22", Unstaged = "#ee2222", Mixed = "#eeee22", Ignored = "#888888",
+  }) do
+    api.nvim_set_hl(0, "GitStatus" .. suffix, { fg = color })
+  end
   vim.opt.runtimepath:prepend(root .. "/config/nvim")
   require("mini.icons").setup()
   MiniFiles = require("mini.files")
@@ -91,7 +90,7 @@ local ok, err = xpcall(function()
   local offsets = require("util.mini-files.entries").offsets
   equal({ offsets("/123/↩ /file") }, { 5, #"/123/↩ /" })
   equal({ offsets("pending") }, {})
-  local items = require("util.git_status").check_items(fixture, table.concat({
+  local items = dofile(util .. "git_check.lua").check_items(fixture, table.concat({
     "a:1: leftover conflict marker",
     "+b:2: new blank line at EOF.",
     "+c:3: name:4: trailing whitespace.",
@@ -161,22 +160,22 @@ local ok, err = xpcall(function()
   for _, case in ipairs(cases) do
     local mark = decorations(buffer, case[2])
     equal(mark.status.virt_text, {
-      { case[1]:sub(1, 1), "MiniFilesGit" .. case[4] },
-      { case[1]:sub(2, 2), "MiniFilesGit" .. case[5] },
-      { " ", "MiniFilesGit" .. case[3] },
+      { case[1]:sub(1, 1), "GitStatus" .. case[4] },
+      { case[1]:sub(2, 2), "GitStatus" .. case[5] },
+      { " ", "GitStatus" .. case[3] },
     })
     equal(mark.status.virt_text_pos, "inline")
     equal(mark.status.hl_mode, "replace")
-    equal(mark.name.hl_group, "MiniFilesGit" .. case[3])
+    equal(mark.name.hl_group, "GitStatus" .. case[3])
     equal(mark.name.priority, 4097)
     equal(mark.column, #assert(before[row(buffer, case[2])]:match("^/%d+/")))
     assert(mark.status.sign_text == nil)
   end
   local clean = decorations(buffer, "clean.txt")
   equal(clean.status.virt_text, {
-    { " ", "MiniFilesGitNormal" },
-    { " ", "MiniFilesGitNormal" },
-    { " ", "MiniFilesGitNormal" },
+    { " ", "GitStatusNormal" },
+    { " ", "GitStatusNormal" },
+    { " ", "GitStatusNormal" },
   })
   assert(clean.name == nil)
 
@@ -186,20 +185,15 @@ local ok, err = xpcall(function()
     return #api.nvim_buf_get_extmarks(buffer, linkNs, { linkRow, 0 }, { linkRow, -1 }, {}) > 0
   end)
   local linkMarks = api.nvim_buf_get_extmarks(buffer, linkNs, { linkRow, 0 }, { linkRow, -1 }, { details = true })
-  equal(#linkMarks, 2)
+  equal(#linkMarks, 1)
+  local mark = linkMarks[1]
+  equal(vim.trim(mark[4].sign_text), "↩")
+  equal(mark[4].sign_hl_group, "MiniDiffSignDelete")
+  equal(before[linkRow + 1]:sub(mark[3] + 1, mark[4].end_col), "link.txt")
+  equal(mark[4].hl_group, "MiniDiffSignDelete")
+  assert(decorations(buffer, "link.txt").name.priority > mark[4].priority)
   local ordinary = row(buffer, "clean.txt") - 1
   equal(api.nvim_buf_get_extmarks(buffer, linkNs, { ordinary, 0 }, { ordinary, -1 }, {}), {})
-  local arrow = false
-  for _, mark in ipairs(linkMarks) do
-    if mark[4].sign_text then
-      arrow = vim.trim(mark[4].sign_text) == "↩"
-    else
-      equal(before[linkRow + 1]:sub(mark[3] + 1, mark[4].end_col), "link.txt")
-      equal(mark[4].hl_group, "MiniDiffSignDelete")
-      assert(decorations(buffer, "link.txt").name.priority > mark[4].priority)
-    end
-  end
-  assert(arrow)
   -- Some filesystems omit the entry type. Exercise the asynchronous lstat fallback.
   local scanNext = vim.uv.fs_scandir_next
   vim.uv.fs_scandir_next = function(req)
@@ -209,7 +203,7 @@ local ok, err = xpcall(function()
   end
   event("MiniFilesBufferUpdate", buffer)
   waitFor(function()
-    return #api.nvim_buf_get_extmarks(buffer, linkNs, { linkRow, 0 }, { linkRow, -1 }, {}) == 2
+    return #api.nvim_buf_get_extmarks(buffer, linkNs, { linkRow, 0 }, { linkRow, -1 }, {}) == 1
   end)
   vim.uv.fs_scandir_next = scanNext
   api.nvim_buf_set_lines(buffer, 2, 3, false, {})
@@ -217,7 +211,7 @@ local ok, err = xpcall(function()
   local referenceNs = api.nvim_create_namespace("mini_files_git_color_reference")
   local cleanRow = row(buffer, "clean.txt")
   api.nvim_buf_set_extmark(buffer, referenceNs, cleanRow - 1, 0, {
-    virt_text = { { "RG", "MiniFilesGitUnstaged" }, { "GR", "MiniFilesGitStaged" } },
+    virt_text = { { "RG", "GitStatusUnstaged" }, { "GR", "GitStatusStaged" } },
     virt_text_pos = "eol",
     hl_mode = "replace",
   })
@@ -301,7 +295,7 @@ local ok, err = xpcall(function()
   respond(stale, "!! staged.txt\0")
   equal(api.nvim_buf_get_extmarks(buffer, ns, 0, -1, {}), {})
   respond(requests[#requests], output)
-  equal(decorations(buffer, "staged.txt").name.hl_group, "MiniFilesGitStaged")
+  equal(decorations(buffer, "staged.txt").name.hl_group, "GitStatusStaged")
 
   event("MiniFilesExplorerClose", buffer)
   event("MiniFilesBufferUpdate", buffer)
@@ -311,52 +305,40 @@ local ok, err = xpcall(function()
   event("MiniFilesBufferUpdate", buffer)
   equal(#requests, failedCount + 1)
   respond(requests[#requests], output)
-  equal(decorations(buffer, "staged.txt").name.hl_group, "MiniFilesGitStaged")
+  equal(decorations(buffer, "staged.txt").name.hl_group, "GitStatusStaged")
 
   for _, descendants in ipairs({ "M  folder/a\0 M folder/b\0", " M folder/b\0M  folder/a\0" }) do
     refresh(buffer, output .. descendants)
-    equal(decorations(buffer, "folder").name.hl_group, "MiniFilesGitMixed")
+    equal(decorations(buffer, "folder").name.hl_group, "GitStatusMixed")
   end
   for _, code in ipairs(conflicts) do
     refresh(buffer, output .. "M  folder/a\0" .. code .. " folder/b\0")
     local folder = decorations(buffer, "folder")
-    equal(folder.name.hl_group, "MiniFilesGitUnstaged")
+    equal(folder.name.hl_group, "GitStatusUnstaged")
     equal(folder.status.virt_text[1][1] .. folder.status.virt_text[2][1], code)
   end
   refresh(buffer, output .. "M  folder/a\0!! folder/ignored\0")
-  equal(decorations(buffer, "folder").name.hl_group, "MiniFilesGitStaged")
+  equal(decorations(buffer, "folder").name.hl_group, "GitStatusStaged")
   refresh(buffer, output .. "M  folder/a\0 D folder\0")
-  equal(decorations(buffer, "folder").name.hl_group, "MiniFilesGitStaged")
+  equal(decorations(buffer, "folder").name.hl_group, "GitStatusStaged")
   for _, descendants in ipairs({ "A  folder/a\0 M folder/sub/b\0", " M folder/sub/b\0A  folder/a\0" }) do
     refresh(buffer, output .. descendants)
     local folder = decorations(buffer, "folder")
-    equal(folder.name.hl_group, "MiniFilesGitMixed")
+    equal(folder.name.hl_group, "GitStatusMixed")
     equal(folder.status.virt_text[1][1] .. folder.status.virt_text[2][1], " M")
-  end
-
-  vim.g.theme = { foreground = "#111111", green = "#008800", red = "#aa0000", yellow = "#aa8800", comment = "#666666" }
-  api.nvim_exec_autocmds("ColorScheme", {})
-  for suffix, key in pairs({
-    Normal = "foreground",
-    Staged = "green",
-    Unstaged = "red",
-    Mixed = "yellow",
-    Ignored = "comment",
-  }) do
-    equal(api.nvim_get_hl(0, { name = "MiniFilesGit" .. suffix }).fg, tonumber(vim.g.theme[key]:sub(2), 16))
   end
 
   MiniFiles.close()
   MiniFiles.open(fixture .. "/new-folder/nested", false)
   local nested = api.nvim_get_current_buf()
   respond(requests[#requests], "?? new-folder/\0")
-  equal(decorations(nested, "child.txt").status.virt_text[1], { "?", "MiniFilesGitUnstaged" })
-  equal(decorations(nested, "child.txt").name.hl_group, "MiniFilesGitNormal")
+  equal(decorations(nested, "child.txt").status.virt_text[1], { "?", "GitStatusUnstaged" })
+  equal(decorations(nested, "child.txt").name.hl_group, "GitStatusNormal")
   event("MiniFilesExplorerClose", nested)
   event("MiniFilesBufferUpdate", nested)
   respond(requests[#requests], "?? new-folder/\0!! new-folder/nested/\0")
-  equal(decorations(nested, "child.txt").name.hl_group, "MiniFilesGitIgnored")
-  equal(decorations(nested, "child.txt").status.virt_text[1], { "!", "MiniFilesGitIgnored" })
+  equal(decorations(nested, "child.txt").name.hl_group, "GitStatusIgnored")
+  equal(decorations(nested, "child.txt").status.virt_text[1], { "!", "GitStatusIgnored" })
   MiniFiles.close()
 
   rawset(vim, "system", originalSystem)
@@ -367,9 +349,9 @@ local ok, err = xpcall(function()
   waitFor(function()
     return decorations(buffer, "staged.txt").name ~= nil
   end)
-  equal(decorations(buffer, "staged.txt").name.hl_group, "MiniFilesGitStaged")
-  equal(decorations(buffer, "mixed.txt").name.hl_group, "MiniFilesGitMixed")
-  equal(decorations(buffer, "untracked.txt").name.hl_group, "MiniFilesGitNormal")
+  equal(decorations(buffer, "staged.txt").name.hl_group, "GitStatusStaged")
+  equal(decorations(buffer, "mixed.txt").name.hl_group, "GitStatusMixed")
+  equal(decorations(buffer, "untracked.txt").name.hl_group, "GitStatusNormal")
 
   api.nvim_win_set_cursor(0, { row(buffer, "folder"), 0 })
   MiniFiles.go_in()

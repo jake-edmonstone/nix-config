@@ -31,27 +31,6 @@ vim.api.nvim_create_autocmd("FileType", {
   callback = function() vim.opt_local.formatoptions:remove({ "r", "o" }) end,
 })
 
--- Clean up [No Name] buffer after a file is opened via --remote (e.g. lazygit)
-local initial_buffer = vim.api.nvim_get_current_buf()
-vim.api.nvim_create_autocmd("BufReadPost", {
-  group = augroup,
-  once = true,
-  callback = function()
-    vim.schedule(function()
-      if
-        vim.api.nvim_buf_is_valid(initial_buffer)
-        and vim.api.nvim_buf_is_loaded(initial_buffer)
-        and vim.api.nvim_buf_get_name(initial_buffer) == ""
-        and vim.bo[initial_buffer].buftype == ""
-        and not vim.bo[initial_buffer].modified
-        and #vim.fn.win_findbuf(initial_buffer) == 0
-      then
-        vim.api.nvim_buf_delete(initial_buffer, {})
-      end
-    end)
-  end,
-})
-
 -- q to close undo tree window
 vim.api.nvim_create_autocmd("FileType", {
   group = augroup,

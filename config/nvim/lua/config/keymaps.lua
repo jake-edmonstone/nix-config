@@ -30,7 +30,7 @@ vim.keymap.set("n", "Z", "1z=", { silent = true, desc = "Replace with first spel
 vim.keymap.set("n", "<C-u>", "<C-u>zz", { silent = true, desc = "Half-page up (centered)" })
 vim.keymap.set("n", "<C-d>", "<C-d>zz", { silent = true, desc = "Half-page down (centered)" })
 
-map("<leader>gq", function() require("util.git_status").check() end, "Check unstaged diff")
+map("<leader>gq", function() require("util.git_check").check() end, "Check unstaged diff")
 
 vim.keymap.set("n", "U", function()
   vim.cmd.packadd("nvim.undotree") -- built-in optional plugin; load on first press
@@ -83,7 +83,7 @@ map("<leader>sc", function() extra.history({ scope = ":" }) end, "Command histor
 map("<leader>sC", extra.commands, "Commands")
 map("<leader>sM", extra.manpages, "Man pages")
 
-map("<leader>gs", function() require("util.git_status").pick() end, "Git status")
+map("<leader>gs", function() require("util.pick.git_status")() end, "Git status")
 map("<leader>gd", function() require("util.pick.hunks").pick() end, "Unstaged Git hunks")
 map("<leader>gc", extra.git_commits, "Git commits")
 map("<leader>gf", function() extra.git_commits({ path = vim.api.nvim_buf_get_name(0) }) end, "File history")
