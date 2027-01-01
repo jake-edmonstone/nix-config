@@ -47,8 +47,6 @@ Commands typed during the asynchronous update survived all five trials.
 avoided 18 synchronous parses in the Typst typing benchmark while retaining
 insert and normal mode highlights. The built-in plugin stalled for about 12 ms.
 
-- Replace the local pin in [Neovim](packages/neovim/default.nix) with
-  `vimPlugins.matchparen-nvim` when available in our nixpkgs revision.
 - Track [Neovim #39855](https://github.com/neovim/neovim/issues/39855).
   Retest typing and bracket highlighting in both modes before removing the plugin.
 

@@ -46,16 +46,7 @@ let
   '';
   plugins = with pkgs.vimPlugins; [
     mini-nvim
-    (pkgs.vimUtils.buildVimPlugin {
-      pname = "matchparen.nvim";
-      version = "unstable-87df7d1";
-      src = pkgs.fetchFromGitHub {
-        owner = "monkoose";
-        repo = "matchparen.nvim";
-        rev = "87df7d1459c3376aaf5a67d116f0b293cc65ad13";
-        hash = "sha256-eqHK8Z6s5o80P+1mhVPrY4WmzZygLBbEioDtMrP7tdg=";
-      };
-    })
+    matchparen-nvim
     snacks-nvim
     dracula-nvim
     catppuccin-nvim
