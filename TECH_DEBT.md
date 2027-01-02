@@ -20,7 +20,7 @@ initialization markers and assumes managed exports are static for this user.
 ## Nushell asynchronous Git repaint
 
 **Status:** [Reedline #1356](https://github.com/nushell/reedline/pull/1356)
-is open as of 2026-12-24. Stock Nushell 0.117.0 uses Reedline 0.53.0,
+is open as of 2027-01-01. Stock Nushell 0.117.0 uses Reedline 0.53.0,
 which can wait up to 100 ms for input before repainting a completed Git job.
 In 30 interactive login trials per build in this repo, the patch moved median
 Git visibility from 134 to 52 ms and the first prompt from 25 to 31 ms.
@@ -112,9 +112,9 @@ the official [Heading reference](https://typst.app/docs/reference/model/heading/
 
 ## Sioyek macOS packaging
 
-**Status:** As of 2026-12-24, the PR below remains open and
+**Status:** The PR below remains open as of 2027-01-01. On 2026-12-24,
 [nixpkgs master](https://github.com/NixOS/nixpkgs/blob/master/pkgs/by-name/si/sioyek/package.nix)
-still has the same resource-placement bug as the locked package. Stock Sioyek
+still had the same resource-placement bug as the locked package. Stock Sioyek
 `2.0.0-unstable-2026-11-04` installs shaders, default configs, and the
 tutorial in `Contents/MacOS`, but Sioyek reads them from `Contents/Resources`.
 Missing shaders leave PDF pages blank.
@@ -124,38 +124,22 @@ Once this fix or an equivalent one reaches the locked nixpkgs revision, remove
 the `programs.sioyek.package` override in `modules/sioyek.nix`. Verify that the
 stock app renders PDFs, launches with Hyper-P, and hides when switching away.
 
-The stock Qt wrapper previously caused AppKit to report PID `-1`. On
-2026-12-09, a temporary copy with only the resource fix rendered the tutorial,
-reported a valid PID to Hammerspoon 2 beta 7, and hid on the first switch to
-Rex in all three trials. The unwrapping and custom `qt.conf` were removed;
-verify a cold Hyper-P launch of the installed copy after switching.
+Keep the stock Qt wrapper. With only the resource fix, Hammerspoon saw a
+valid PID and hid Sioyek on the first switch in all three trials.
 
 ## Snacks image detection in Rex
 
 **Status:** [Snacks #3008](https://github.com/folke/snacks.nvim/issues/3008)
-is open as of 2026-12-24. It requests standalone PNG support; verify inline
-images separately. Upstream still does not recognize Rex.
+is in the backlog as of 2027-01-01. It covers standalone PNGs, not inline
+images. [Rex supports both](https://discord.com/channels/1546797889009881158/1565841234893733959).
 
-Snacks' supported-terminal table does not include Rex, so it reports missing
-Kitty graphics support and cannot select inline Unicode-placeholder rendering.
-Rex supports both capabilities: [maintainer confirmation](https://discord.com/channels/1546797889009881158/1565841234893733959).
-A separate [large-image rendering bug](https://discord.com/channels/1546797889009881158/1567145399859544156)
-was marked completed on 2026-11-03.
-
-- `config/nvim/lua/config/ui.lua` sets `SNACKS_GHOSTTY=true` only when
-  `TERM_PROGRAM=rex`. This is the
-  [documented environment-detection override](https://github.com/folke/snacks.nvim/blob/main/docs/image.md),
-  applied inside Neovim, not a global change to terminal identity. It selects
-  both graphics and placeholder support; `image.force` alone would not enable
-  inline rendering.
-- The health check also unconditionally looks for a `kitty`, `wezterm`, or
-  `ghostty` executable. That error can remain despite working images; do not
-  install an unused terminal just to silence it. Detection will report Ghostty
-  while the override is active.
-- Upstream: [Snacks terminal detection](https://github.com/folke/snacks.nvim/blob/main/lua/snacks/image/terminal.lua).
-- Once the installed Snacks version recognizes Rex natively, remove the
-  override and its `TODO`. Restart Neovim in Rex and verify `:checkhealth snacks`,
-  an image-file preview, and inline images before removing this entry.
+- `config/nvim/lua/config/ui.lua` sets `SNACKS_GHOSTTY=true` inside Neovim
+  only for Rex. This [override](https://github.com/folke/snacks.nvim/blob/main/docs/image.md)
+  enables Unicode placeholders for inline images; `image.force` alone does not.
+- Once [terminal detection](https://github.com/folke/snacks.nvim/blob/main/lua/snacks/image/terminal.lua)
+  recognizes Rex, remove the override and TODO. Restart Neovim in Rex and
+  test a PNG, inline Typst images and `:checkhealth snacks`. The separate
+  executable check can fail even when rendering works.
 
 ## Rex tab startup on macOS
 
@@ -197,12 +181,9 @@ is active and describes the same symptom with Pi. Rex may discard resume
 records if macOS terminates programs before the server saves its state.
 That sequence is not confirmed locally.
 
-Rex logged a clean shutdown and restored all 10 sessions and 25 panes. It
-relaunched two LazyGit and three Neovim instances, but attempted no Codex
-resumes despite six earlier registrations. Two Neovim records were separately
-rejected as wrapped by `fish_key_reader` before shutdown. Switching to Nushell
-removes that Fish-specific ambiguity for new panes, but does not address
-the missing Codex resumes.
+Rex restored all 25 panes but attempted no Codex resumes despite six
+registrations. Two Neovim records were rejected separately because of
+Fish wrapper detection, which no longer applies under Nushell.
 
 - Until verified, try stopping the Rex server manually before macOS updates.
   Recover missing sessions with `codex resume` or `nvim -S <snapshot>` using
@@ -213,25 +194,17 @@ the missing Codex resumes.
 
 ## Local Neovim resume in Rex
 
-**Status:** As of 2026-12-24, native OSC 7577 support is still pending in
-[neovim/neovim#42995](https://github.com/neovim/neovim/issues/42995).
-
-The [Neovim 0.13 announcement](https://neovim.io/news/release-0.13/#whither)
-lists session redesign and OSC 7577 among the 0.14 topics, not as a release commitment.
-The related [terminal-state PR](https://github.com/neovim/neovim/pull/41399)
-does not replace the local OSC 7577 bridge.
+**Status:** Native OSC 7577 support is in the
+[Neovim backlog](https://github.com/neovim/neovim/issues/42995) as of 2027-01-01.
+The [0.14 roadmap](https://neovim.io/news/release-0.13/#whither) is not a release commitment.
 
 The `config/nvim/lua/config/rex_resume.lua` bridge writes private, per-instance
 layout snapshots and reports `nvim -S <snapshot>`. `config/rex/init.lua` restricts
 the command to the editor's `osc7577` state directory. The snapshots do not store
 unsaved text or restart terminal jobs, and are not automatically pruned.
 
-Community alternatives: [jeffrom/nvim-osc7577](https://github.com/jeffrom/nvim-osc7577)
-and [nimma15/osc7577-nvim](https://github.com/nimma15/osc7577-nvim).
-Test `nvim .` followed by opening a file in mini.files before adopting either:
-restoring must not reopen the directory. Avoid copying jeffrom's 30-day
-pruning rule: an idle pane can still reference an old snapshot. On 2026-12-17,
-165 snapshots totaled 239 KiB and none was over 30 days old.
+Do not prune by age alone: an idle pane may still reference an old snapshot.
+Check that opening a file from `nvim .` via mini.files restores only the file.
 
 Once native support is in the configured Neovim build, verify in an isolated
 Rex server that separate panes resume twice with their own layouts and a
@@ -246,7 +219,7 @@ terminal scrollback alone does not cover Codex's fullscreen transcript.
 
 Track the [Rex fullscreen scrolling request](https://discord.com/channels/1546797889009881158/1566075919393886208),
 the [Kitty protocol proposal](https://github.com/kovidgoyal/kitty/issues/10936)
-and [Codex scrolling issues and PRs](https://github.com/openai/codex/issues?q=is%3Aissue+OR+is%3Apr+%22smooth+scrolling%22).
+and [Codex scrolling issues and PRs](https://github.com/openai/codex/issues?q=%22smooth+scrolling%22).
 When both sides support a compatible protocol, test slow trackpad scrolling
 in both directions through a long fullscreen Codex transcript. Remove this
 entry once text moves smoothly between rows without switching to inline mode.
@@ -272,38 +245,26 @@ when idle.
 
 ## Rex Quick Terminal visibility
 
-On 2026-12-25, native focus loss hid Quick Terminal when switching from
-Safari to Rex or the Rex/Helium split, but not when refocusing Safari.
-The dashboard waits 100 ms before checking whether dismissal is still needed.
-A newer dashboard request cancels the timer. This reduces, but cannot eliminate,
-the race: auto-hide after the visibility check can reverse a dismissal or
-leave a requested report hidden.
+Two issues have independent removal criteria:
 
-Check the connected Mac client's `rex -C CLIENT actions` for absolute show/hide
-actions. Once available, use them for reports and dismissal, remove the timer,
-and keep Hyper-W as a toggle. Test focus loss during dispatch for both cases.
+1. **Dismissal race.** Refocusing Safari does not reliably dismiss the panel.
+   `config/hammerspoon/dashboard.js` delays dismissal by 100 ms and cancels
+   it on newer requests. Auto-hide after sampling visibility can still invert
+   a toggle. When `rex -C CLIENT actions` offers absolute show/hide, use those
+   for reports and dismissal, remove the timer and test focus loss during
+   dispatch. Keep Hyper-W as a toggle.
+2. **Workspace visibility.** Press Hyper-G, close GitHub's window, then press
+   Hyper-W. With normal app hiding, Rex appears behind Quick Terminal.
+   `config/hammerspoon/init.js` parks a single Rex workspace in the bottom-left
+   corner on one display. Hyper-T and Hyper-N restore it; Cmd-Tab alone may not.
+   Multiple displays or workspaces fall back to app hiding.
 
-**Status:** Rex for Mac 1.0.2 (2026-12-24) fixes Quick Terminal host selection
-after a server restart and shortcut handling on some keyboard layouts. Neither
-fix addresses the main workspace appearing behind Quick Terminal.
-
-**Workaround:** With normal app hiding, press Hyper-G, close GitHub's window
-with the red button, then press Hyper-W. Rex's main workspace appears behind
-Quick Terminal. Explicitly unhiding Rex avoids raising it over another window
-but still exposes it on an empty desktop.
-
-- `config/hammerspoon/init.js` parks a single Rex workspace in the bottom-left
-  corner on one display. Hyper-T and Hyper-N restore it; Cmd-Tab alone may not.
-  Multiple displays or workspaces fall back to app hiding.
-- Track [Rex's Quick Terminal action](https://www.superlogical.com/rex/docs/reference/mac-actions#action-client-quick-terminal-toggle).
-  The [Rex Dock report](https://discord.com/channels/1546797889009881158/1584823632058777690)
-  has a different trigger. [Ghostty #8414](https://github.com/ghostty-org/ghostty/issues/8414)
-  describes the same macOS hiding issue.
-- When Rex can show only the panel while the app is hidden, test normal
-  hiding without the explicit unhide. Repeat the GitHub case and test over
-  Safari. Verify dismissal leaves the workspace hidden and Hyper-T and
-  Hyper-N still restore their layouts. Then remove `parked`, `parkRex`,
-  `recoverRex`, their call sites and the parking-specific tests and docs.
+Track [Quick Terminal actions](https://www.superlogical.com/rex/docs/reference/mac-actions#action-client-quick-terminal-toggle)
+and [Ghostty #8414](https://github.com/ghostty-org/ghostty/issues/8414).
+When Rex can show just the panel while hidden, test normal hiding without
+explicit unhide over Safari and in the GitHub case. Verify dismissal keeps
+Rex hidden and Hyper-T/N restore layouts. Remove the parking helpers,
+call sites, tests and docs.
 
 ## Rex standalone floating blocks
 
@@ -325,30 +286,24 @@ over other apps on its own. Detaching a tab previously moved the wrong tab.
 ## Rex Lua block API review
 
 **Ongoing:** At each tech debt review and Rex Server upgrade, check the
-latest upstream changelog and [API reference](https://www.superlogical.com/rex/docs/reference/api)
+latest [changelog](https://www.superlogical.com/rex/changelog) and [API reference](https://www.superlogical.com/rex/docs/reference/api)
 for breaking changes, deprecations and new helpers. Last tested:
 `1.1.0-preview.5` on 2027-01-01 with an isolated server and temporary database.
 
-- Native method keys, `?` help and generated `frame:hints()` replace manual
-  keyboard dispatch and the clickable footer. Keep custom clickable period
-  totals and task rows. Check narrow widths and remapped keys after upgrades.
-- Native `self:input` replaces the inline field. Verified task creation, stop,
-  literal `2x` and Escape in the in-pane fallback. It joins pasted lines without
-  spaces and can block external report calls past five seconds. Test the Mac
-  client dialog separately. `self:pick` does not replace the task breakdown.
-- `rex.exec` can now yield inside `pcall`, but nonzero exits still return
-  `ok = false` and missing executables return `nil, err`. Keep checking both;
-  use `pcall` for parsing the export.
-
-- Confirmed stoppable `self:every` timers, persisted selection,
-  and clickable `frame:hints` via `:at(x, y)`. Revisit `frame:list` when it
-  can render right-aligned durations alongside clipped task names. Compare
-  [Rex Board](https://github.com/fzdwx/rex-board/blob/5553662855df8657b6172f185d3759d85173e818/plugin/rex-board.lua#L81)
-  and the [Kaomoji picker](https://github.com/chrismo/agent-rig/blob/b104a55dae34bc5b1bd394a2e1ad8f7619aefb2e/terminal/rex/kaomoji.lua#L104).
-  Use `rex.profile.callbacks()` in an isolated copy to check render costs.
-- Compare `config/rex/{dashboard,quick_terminal,tracker,time_data}.lua`
-  with current block lifecycle, input, rendering, timer and process APIs.
-  Prefer native helpers where they simplify the code without changing behavior.
+- `config/rex/tracker.lua` uses method keys, `checked` for the selected
+  report, `?` help and `frame:hints()`. Test narrow widths and remapped keys.
+- Holding j/k or Up/Down moves only once. In isolated tests, raw `key(self, ev)`
+  received `ev.held=true` on repeats, but method keys fired only on press.
+  Recheck native repeat support before adding custom dispatch. Verify held
+  navigation repeats without repeating start, stop or new task actions.
+- `self:input` works in-pane for task creation, literal `2x` and Escape.
+  Pasted lines join without spaces; external report calls can block for
+  over five seconds. Test the Mac dialog separately.
+- Keep both `rex.exec` error checks: nonzero exits return `ok = false`,
+  missing executables return `nil, err`. Protect export parsing with `pcall`.
+- Review `config/rex/{dashboard,quick_terminal,tracker,time_data}.lua` for
+  simpler native helpers. Revisit `frame:list` when it supports clipped names
+  with right-aligned durations. Profile with `rex.profile.callbacks()`.
 - Run `nix build --no-link .#checks.aarch64-darwin.tracker`. On an isolated Rex
   server with a temporary Tracker database, verify opening, creating,
   switching and stopping tasks, refreshing reports, resizing and closing.
@@ -363,10 +318,9 @@ uses Lua because Rex lacks a native equivalent of tmux's `switch-client -l`.
 - [Last used session](https://discord.com/channels/1546797889009881158/1575442023828426884)
   tracks native support and includes the community workaround: look up a
   different session with `focus_history.reverse` and select it in the client.
-- The [Windows request](https://discord.com/channels/1546797889009881158/1582795940710981696)
-  was marked completed. On 2026-12-16 a developer announced the toggle for
-  the next Windows snapshot. This does not confirm macOS support. Check
-  `rex actions` after updates; `last_session` is our custom action.
+- Check Mac client actions after upgrades. The completed
+  [Windows request](https://discord.com/channels/1546797889009881158/1582795940710981696)
+  does not confirm Mac support. `last_session` is our custom action.
 - This uses server-side pane focus, not the client's session-view history.
   It can miss a session that was viewed without focusing a pane and does not
   track switches between servers. `session.previous` follows sidebar order.
