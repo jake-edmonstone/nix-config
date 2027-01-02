@@ -12,7 +12,7 @@ nix build -L --no-link .#checks.aarch64-darwin.neovim
 - `neovim`: packaged editor, plugins, lifecycle, tools on a minimal PATH and
   Tree-sitter query results compared with the stock build.
 - `config`: Nushell behavior, publishing and assignment scripts with local fixtures.
-- `timewarrior`: menu and dashboard behavior.
+- `tracker`: SQLite storage, menu and dashboard behavior. Run `python3 -B tests/bench_tracker.py --size 10000` with the installed tracker for isolated median and nearest-rank p95 timings. The fixture is reset between samples and trashed on exit.
 - `sioyek`: bundled shaders, configuration and tutorial.
 - `formatting`: Nix and Neovim formatting.
 
