@@ -14,6 +14,7 @@ in
       disableStartupPopups = true;
       promptToReturnFromSubprocess = false;
       gui = {
+        separateStagedAndUnstagedFiles = false;
         wrapLinesInDiffView = false;
         theme = {
           activeBorderColor = [
