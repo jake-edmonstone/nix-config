@@ -238,6 +238,19 @@ Rex server that separate panes resume twice with their own layouts and a
 deliberate quit does not reopen Neovim. Then remove the local bridge and
 replace or remove the Rex rule as required by the native implementation.
 
+## Codex smooth scrolling in Rex
+
+**Status:** As of 2027-01-01, no public Codex implementation plan found.
+Keep `alternate_screen = "always"` in [Codex](modules/codex.nix). Smooth
+terminal scrollback alone does not cover Codex's fullscreen transcript.
+
+Track the [Rex fullscreen scrolling request](https://discord.com/channels/1546797889009881158/1566075919393886208),
+the [Kitty protocol proposal](https://github.com/kovidgoyal/kitty/issues/10936)
+and [Codex scrolling issues and PRs](https://github.com/openai/codex/issues?q=is%3Aissue+OR+is%3Apr+%22smooth+scrolling%22).
+When both sides support a compatible protocol, test slow trackpad scrolling
+in both directions through a long fullscreen Codex transcript. Remove this
+entry once text moves smoothly between rows without switching to inline mode.
+
 ## Rex cursor blink after paste
 
 On 2026-12-26 (Mac `1.0.3-snapshot.2524`), Cmd-V displayed text immediately
