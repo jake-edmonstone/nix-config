@@ -1,4 +1,3 @@
-vim.loader.enable()
 if vim.env.TERM_PROGRAM == "rex" and vim.env.OSC7577_TOKEN then require("config.rex_resume") end
 
 -- Ignore parsers and plugins installed outside Nix.
