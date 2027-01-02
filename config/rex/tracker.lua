@@ -5,14 +5,14 @@ local green = rex.tui.style({ fg = config.green })
 local muted = rex.tui.style({ fg = config.comment })
 local warning = rex.tui.style({ fg = config.red })
 
-local function timew(self, ...)
-	local result, err = rex.exec({ config.timew, ... }, { timeout = 3 })
+local function tracker(self, ...)
+	local result, err = rex.exec({ config.tracker, ... }, { timeout = 3 })
 	if result and result.ok then return result.stdout end
 	local message = err or (result and result.stderr) or ""
-	self.cache.error = message:match("[^\r\n]+") or "Timewarrior failed. Press r to retry."
+	self.cache.error = message:match("[^\r\n]+") or "Tracker failed. Press r to retry."
 end
 
--- Recompute elapsed time from the cached intervals, not a timew export per second.
+-- Recompute elapsed time from the cached intervals, not a tracker export per second.
 local function redrawReport(self)
 	self.cache.summary = nil
 	self:redraw()
@@ -30,16 +30,16 @@ local function midnight(self)
 end
 
 local function selectTask(self, task)
-	self.state.taskKey = task and task.key
+	self.state.taskKey = task and task.name
 	self.cache.selected = task and task.index or 1
 end
 
-local function read(self, ...)
-	local output = timew(self, "export", ...)
+local function read(self, command, arg)
+	local output = tracker(self, command and "--export" or "export", command, arg)
 	if not output then return end
 	local ok, data = pcall(function() return model.read(rex.json.decode(output)) end)
 	if ok then return data end
-	self.cache.error = "Cannot read Timewarrior history: " .. tostring(data)
+	self.cache.error = "Cannot read Tracker history: " .. tostring(data)
 end
 
 local function stopTick(cache)
@@ -49,11 +49,17 @@ local function stopTick(cache)
 	end
 end
 
-local function refresh(self)
+local function refresh(self, command, arg)
 	local cache = self.cache
 	cache.error = nil
-	local data = read(self)
-	if not data then return end
+	local data = read(self, command, arg)
+	if not data then
+		stopTick(cache)
+		cache.data, cache.click = nil, nil
+		cache.error = cache.error .. " (r to retry)"
+		return redrawReport(self)
+	end
+	if command then self.state.taskKey, self.state.offset = nil, 0 end
 	cache.data, cache.click = data, nil
 	cache.nameWidth = 0
 	for _, task in ipairs(data.tasks) do
@@ -77,13 +83,6 @@ local function summary(self)
 	return cache.summary
 end
 
-local function change(self, command, arg)
-	local output = timew(self, command, arg)
-	if not output then return end
-	self.state.taskKey, self.state.offset = nil, 0
-	refresh(self)
-end
-
 local views = { "day", "week", "month" }
 local function selectReport(self, view)
 	self.state.view, self.state.offset = view, 0
@@ -94,8 +93,7 @@ local function newTask(self)
 	local name = self:input({ title = "New task" })
 	if not name then return end
 	name = name:match("^%s*(.-)%s*$")
-	-- Prefix names so Timewarrior never parses them as dates or filters.
-	if name ~= "" then change(self, "start", "task:" .. name) end
+	if name ~= "" then refresh(self, "start", name) end
 end
 
 local function close(self)
@@ -119,19 +117,13 @@ local function stop(self)
 	-- Only stop the interval shown, even if another client switched tasks.
 	local before = cache.data.active
 	if not before then return refresh(self) end
-	local latest = read(self, "@1")
-	local active = latest and latest.active
-	if active and active.start == before.start and active.task.key == before.task.key then
-		change(self, "stop")
-	else
-		refresh(self)
-	end
+	refresh(self, "stop", tostring(before.id))
 end
 
 local function start(self)
 	local data = self.cache.data
 	local task = data.tasks[self.cache.selected]
-	if task and not (data.active and data.active.task == task) then change(self, "start", task.key) end
+	if task and not (data.active and data.active.task == task) then refresh(self, "start", task.name) end
 end
 
 local methods = {}
@@ -148,6 +140,7 @@ end
 
 for i, view in ipairs(views) do
 	action(view, "Show " .. view, { tostring(i) }, function(self) selectReport(self, view) end)
+	methods[view].checked = function(self) return self.state.view == view end
 end
 action("new_task", "New task", { "n" }, newTask, "new")
 action("start_task", "Start selected task", { "enter" }, start, "start")
@@ -200,7 +193,7 @@ local function draw(self, frame)
 	local report, active = summary(self), cache.data.active
 	local width, height = frame.width, frame.height
 	if width < 35 or height < 10 then
-		frame:print(1, 1, "Enlarge pane or press q")
+		frame:print(1, 1, cache.error or "Enlarge pane or press q")
 		return
 	end
 	local timeX = width - 12
@@ -243,7 +236,7 @@ local function draw(self, frame)
 		local task = tasks[i]
 		local name = active and active.task == task and "● " .. task.name or task.name
 		local line = y + 1 + i - first
-		local seconds = report.totals[task.key] or 0
+		local seconds = report.totals[task.name] or 0
 		names:print(2, line, i == cache.selected and accent("▎ " .. name) or "  " .. name)
 		frame:print(timeX, line, elapsed(seconds))
 		if barX and seconds > 0 then
@@ -262,9 +255,9 @@ local function draw(self, frame)
 end
 
 rex.block_type({
-	name = "local.timewarrior.dashboard",
+	name = "local.tracker.dashboard",
 	methods = methods,
-	title = "Timewarrior",
+	title = "Tracker",
 	create = function(self)
 		self.state.view = self.state.view or self.options.view or "week"
 		self.state.offset = self.state.offset or 0

@@ -43,7 +43,7 @@ module.exports = function createDashboard(hs, bundleID) {
         try {
           await perform(pending.shift());
         } catch (error) {
-          console.warn("Timewarrior: " + (error.stderr || error));
+          console.warn("Tracker: " + (error.stderr || error));
         }
       }
     } finally {

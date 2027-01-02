@@ -1,34 +1,27 @@
 local M = {}
 local weekdays = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" }
 
--- Timewarrior stores UTC; calendar buckets belong to the local start date.
-local function timestamp(text)
-	local iso = text:gsub("^(%d%d%d%d)(%d%d)(%d%d)T(%d%d)(%d%d)(%d%d)Z$", "%1-%2-%3T%4:%5:%6Z")
-	return assert(rex.time.parse(iso))
-end
-
+-- Attribute the full interval to its local start date, even across midnight.
 function M.read(rows)
 	local data = { tasks = {}, byKey = {}, days = {} }
 	-- Reverse chronological order puts the most recently used tasks first.
 	for i = #rows, 1, -1 do
 		local row = rows[i]
-		local start = timestamp(row.start)
+		local start = row.started
 		local date = os.date("%Y-%m-%d", start)
-		local tags = row.tags or {}
-		assert(#tags == 1 and tags[1]:match("^task:.+"), "Expected one dashboard task per interval")
-		local key = tags[1]
+		local key = row.task
 		local task = data.byKey[key]
 		if not task then
-			task = { name = key:sub(6), key = key, index = #data.tasks + 1 }
+			task = { name = key, index = #data.tasks + 1 }
 			data.byKey[key] = task
 			data.tasks[task.index] = task
 		end
-		if row["end"] then
+		if type(row.stopped) == "number" then
 			local day = data.days[date] or {}
-			day[key] = (day[key] or 0) + timestamp(row["end"]) - start
+			day[key] = (day[key] or 0) + row.stopped - start
 			data.days[date] = day
 		else
-			data.active = { start = start, task = task, date = date }
+			data.active = { id = row.id, start = start, task = task, date = date }
 		end
 	end
 	return data
@@ -51,7 +44,7 @@ function M.summary(data, now, view, offset)
 			if tasks then tasks[key] = (tasks[key] or 0) + seconds end
 		end
 		for key, seconds in pairs(data.days[date] or {}) do add(key, seconds) end
-		if active and active.date == date then add(active.task.key, math.max(0, now - active.start)) end
+		if active and active.date == date then add(active.task.name, math.max(0, now - active.start)) end
 		return sum
 	end
 	local function range(month, first, count, tasks)

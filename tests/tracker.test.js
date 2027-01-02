@@ -1,9 +1,9 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { spawnSync } = require("node:child_process");
-const setupTimewarrior = require("../config/hammerspoon/timewarrior.js");
+const setupTracker = require("../config/hammerspoon/tracker.js");
 
 function loadConfig(hs, context) {
+  hs.ipc = { start() {} };
   hs.application.frontmost = () => ({ bundleID: "com.hnc.Discord" });
   const doAfter = hs.timer?.doAfter;
   hs.timer ??= {};
@@ -18,7 +18,7 @@ function loadConfig(hs, context) {
   hs.fs.write = (_, lines) => { context.log = lines; return true; };
   const load = name => {
     if (name === "./hyper-log.js") return require("../config/hammerspoon/hyper-log.js");
-    if (name === "./timewarrior.js") return context.setup ?? (() => {});
+    if (name === "./tracker.js") return context.setup ?? (() => {});
     assert.equal(name, "./dashboard.js");
     return require("../config/hammerspoon/dashboard.js");
   };
@@ -119,6 +119,30 @@ test("Rex parking, normal layouts, recovery and native hiding fallback", async (
   assert.match(ctx.log, /could not resize com.superlogical.rex window=5485/);
 });
 
+test("a slow app launch cannot dismiss a newer Hyper-W request", async () => {
+  const keys = {};
+  let finish, lookups = 0, launches = 0;
+  const hs = {
+    application: {
+      matchingBundleID(id) {
+        if (id === "com.apple.Safari") lookups++;
+        return null;
+      },
+      launchOrFocus: () => new Promise(resolve => { finish = resolve; }),
+    },
+    fs: { homeDirectory: () => "/test" },
+    hotkey: { bind: () => true, createModal: () => ({ bind(_, k, fn) { keys[k] = fn; } }) },
+    task: { runAsync() { launches++; } },
+  };
+  loadConfig(hs, {});
+  keys.b();
+  await keys.w();
+  finish(true);
+  await new Promise(setImmediate);
+  assert.equal(launches, 1);
+  assert.equal(lookups, 1);
+});
+
 test("launcher toggles only for Hyper-W or hidden panels and keeps the latest report", async () => {
   let launch, hyper, finish;
   const requests = [];
@@ -214,13 +238,21 @@ test("failed opens and bootstrap errors release the launcher", async t => {
   }, "rex");
   await launch("month");
   await launch();
-  assert.deepEqual(warnings, ["Timewarrior: existing session failed", "Timewarrior: bootstrap failed"]);
+  assert.deepEqual(warnings, ["Tracker: existing session failed", "Tracker: bootstrap failed"]);
 });
 
-test("Timewarrior follows data changes and wake without polling", async (t) => {
-  let wake, change, read, reads = 0, watching = false, starts = 0;
+test("Tracker follows data changes and wake without polling", (t) => {
+  const fs = require("node:fs");
+  const { DatabaseSync } = require("node:sqlite");
+  let wake, change, reads = 0, watching = false, starts = 0;
   const timers = new Set();
-  const dir = "/test/.local/share/timewarrior/data";
+  const dir = fs.mkdtempSync(require("node:os").tmpdir() + "/tracker-menu-");
+  const path = dir + "/tracker.sqlite3";
+  let db;
+  t.after(() => {
+    db?.close();
+    require("node:child_process").execFileSync("trash", [dir]);
+  });
   let now = Date.parse("2026-12-23T01:12:30Z");
   t.mock.method(Date, "now", () => now);
   const item = {
@@ -233,11 +265,11 @@ test("Timewarrior follows data changes and wake without polling", async (t) => {
     menubar: { create: () => item },
     power: { on: (_, fn) => { wake = fn; } },
     fs: {
-      homeDirectory: () => "/test",
+      attributes(file) { reads++; return fs.existsSync(file) ? {} : null; },
       createPathWatcher: path => ({
         setCallback(fn) {
           assert.equal(path, dir);
-          change = flag => fn([flag ? dir : dir + "/2026-12.data"], [flag ? [flag] : []]);
+          change = flag => fn([flag ? dir : dir + "/tracker.sqlite3"], [flag ? [flag] : []]);
           return this;
         },
         start() { assert(!watching); watching = true; starts++; },
@@ -251,104 +283,77 @@ test("Timewarrior follows data changes and wake without polling", async (t) => {
         return timer;
       },
     },
-    task: { runAsync: (path, args, options) => {
-      reads++;
-      assert.equal(path, "/test/.config/Hammerspoon2/timew");
-      assert.equal(options.timeout, 5);
-      assert.deepEqual(args, ["export", "@1"]);
-      return read();
-    } },
   };
   t.after(() => { delete global.hs; });
-  function tick(delay, result) {
+  function tick(delay) {
     const timer = [...timers].find(timer => timer.delay === delay);
     assert(timer);
     timer.stop();
-    read = typeof result === "function" ? result : () => ({ stdout: JSON.stringify(result) });
-    return timer.fn();
+    timer.fn();
   }
 
-  setupTimewarrior(key => key);
+  setupTracker(key => key, dir);
   assert.deepEqual(item.menu.map(entry => entry.fn()), ["day", "week", "month"]);
-  const empty = process.env.TEST_TIMEW_HOME ? checkTimewarrior(process.env.TEST_TIMEW_HOME) : {
-    exitCode: 255, stderr: "ID '@1' does not correspond to any tracking.\n",
-  };
-  await tick(0.2, () => Promise.reject(empty));
+  tick(0.2);
+  assert(!fs.existsSync(path));
+  db = new DatabaseSync(path);
+  db.exec("CREATE TABLE intervals(task TEXT, started INTEGER, stopped INTEGER)");
+  const start = db.prepare("INSERT INTO intervals(task, started) VALUES (?, ?)");
+  change();
+  tick(0.2);
   assert(!item.visible && !timers.size);
   change();
   const task = "An unusually long research project";
-  const start = "20261221T230000Z";
-  await tick(0.2, [{ start, tags: ["task:" + task] }]);
+  const started = Date.parse("2026-12-21T23:00:00Z") / 1000;
+  start.run(task, started);
+  tick(0.2);
   assert(item.visible && item.title.endsWith("…  26h 12m"));
   assert.equal(item.tooltip, task + "  26h 12m");
   now += 30000;
-  await tick(30);
-  assert.equal(reads, 2);
+  tick(30);
+  assert.equal(reads, 3);
   assert.equal(item.tooltip, task + "  26h 13m");
 
   t.mock.method(console, "warn", () => {});
   change();
-  await tick(0.2, () => Promise.reject(new Error("busy")));
+  db.exec("BEGIN EXCLUSIVE");
+  tick(0.2);
   assert(item.visible);
-  await tick(2, [{ start, tags: ["task:Writing:A"] }]);
+  db.exec("UPDATE intervals SET task='Writing:A'; COMMIT");
+  tick(2);
   assert.equal(item.title, "Writing:A  26h 13m");
 
-  let finish;
   change();
-  const reading = tick(0.2, () => new Promise(resolve => { finish = resolve; }));
+  const first = [...timers].find(timer => timer.delay === 0.2);
   change();
+  assert(timers.has(first));
+  db.exec("UPDATE intervals SET task='Updated'");
+  tick(0.2);
+  assert(item.title.startsWith("Updated  "));
+  db.prepare("UPDATE intervals SET stopped=?").run(now / 1000);
   change();
-  assert.equal(timers.size, 1);
-  finish({ stdout: "[]" });
-  await reading;
-  assert(item.visible);
-  await tick(0.2, [{ start, end: "20261223T011300Z" }]);
+  tick(0.2);
   assert(!item.visible && !timers.size);
+  start.run("Study notes", now / 1000 - 3600);
   wake();
-  await tick(0.2, [{ start: "20261223T001300Z", tags: ["task:Study notes"] }]);
+  tick(0.2);
   assert(item.visible && item.title === "Study notes  1h");
 
+  db.exec("UPDATE intervals SET task='a, b' WHERE stopped IS NULL");
   for (const flag of ["mustScanSubDirs", "userDropped", "kernelDropped", "rootChanged"]) {
     change(flag);
-    await tick(0.2, [{ start, tags: ["task:a, b"] }]);
+    tick(0.2);
     assert(item.title.startsWith("a, b  "));
   }
   assert(watching && starts === 2);
   change();
-  const failure = () => Promise.reject({ exitCode: 255, stderr: "Cannot read database" });
-  await tick(0.2, failure);
-  await tick(2, failure);
+  db.exec("BEGIN EXCLUSIVE");
+  tick(0.2);
+  tick(2);
   assert(item.visible);
-  await tick(4, failure);
+  tick(4);
   assert(!item.visible && timers.size === 1);
-  await tick(8, [{ start, tags: ["task:a, b"] }]);
+  db.exec("ROLLBACK");
+  tick(8);
   assert(item.visible && item.title.startsWith("a, b  "));
 });
-
-// The Nix check runs the actual Home Manager activation in a disposable HOME.
-function checkTimewarrior(home) {
-  const env = { PATH: process.env.PATH, HOME: home, TZ: "UTC" };
-  const run = (...args) => spawnSync("timew", args, { env, encoding: "utf8", timeout: 5000 });
-  function timew(...args) {
-    const result = run(...args);
-    assert.equal(result.status, 0, result.stderr || result.stdout);
-    return result.stdout;
-  }
-  assert.deepEqual(JSON.parse(timew("export")), []);
-  const empty = run("export", "@1");
-  assert.equal(empty.status, 255);
-  timew("start", "2025-01-15T10:00:00", "task:today");
-  timew("start", "2025-01-15T11:00:00", "task:Study notes");
-  timew("stop", "2025-01-15T12:00:00");
-  const [first, second] = JSON.parse(timew("export"));
-  assert.deepEqual(first.tags, ["task:today"]);
-  assert.equal(first.end, second.start);
-  assert.equal(second.end, "20250115T120000Z");
-  timew("annotate", "@1", "example");
-  timew("start", second.tags[0]);
-  const [active] = JSON.parse(timew("export", "@1"));
-  assert.deepEqual(active.tags, ["task:Study notes"]);
-  assert.equal(active.annotation, undefined);
-  assert(!active.end);
-  return { exitCode: empty.status, stderr: empty.stderr };
-}

@@ -1,4 +1,4 @@
--- Run with TZ=America/Toronto. No real Rex server or Timewarrior database.
+-- Run with TZ=America/Toronto. No real Rex server or tracker database.
 local timestamps = {
 	["2026-12-21T04:30:00Z"] = 1797827400,
 	["2026-12-21T06:00:00Z"] = 1797832800,
@@ -8,37 +8,36 @@ local timestamps = {
 	["2027-01-01T04:30:00Z"] = 1798777800,
 	["2027-01-01T05:30:00Z"] = 1798781400,
 }
-rex = { time = { parse = function(iso) return assert(timestamps[iso], iso) end } }
+rex = {}
 local model = dofile("config/rex/time_data.lua")
 local data = model.read({
-	{ id = 4, start = "20260308T063000Z", ["end"] = "20260308T073000Z", tags = { "task:DST" } },
-	{ id = 3, start = "20261221T043000Z", ["end"] = "20261221T060000Z", tags = { "task:Study" } },
-	{ id = 2, start = "20261221T060000Z", ["end"] = "20261221T070000Z", tags = { "task:Study" } },
-	{ id = 1, start = "20270101T043000Z", tags = { "task:today" } },
+	{ id = 4, started = timestamps["2026-03-08T06:30:00Z"], stopped = timestamps["2026-03-08T07:30:00Z"], task = "DST" },
+	{ id = 3, started = timestamps["2026-12-21T04:30:00Z"], stopped = timestamps["2026-12-21T06:00:00Z"], task = "Study" },
+	{ id = 2, started = timestamps["2026-12-21T06:00:00Z"], stopped = timestamps["2026-12-21T07:00:00Z"], task = "Study" },
+	{ id = 1, started = timestamps["2027-01-01T04:30:00Z"], task = "today" },
 })
 local monday = timestamps["2026-12-21T07:00:00Z"]
 local report = model.summary(data, monday, "week", 0)
 assert(report.day == 3600 and report.week == 3600 and report.month == 9000)
 assert(report.bars[1].seconds == 3600 and model.summary(data, monday, "week", -1).bars[7].seconds == 5400)
 assert(#data.tasks == 3 and data.tasks[2].name == "Study")
-assert(data.byKey["task:Study"] == data.tasks[2] and report.totals["task:Study"] == 3600)
+assert(data.byKey["Study"] == data.tasks[2] and report.totals["Study"] == 3600)
 assert(model.summary(data, timestamps["2026-03-08T07:30:00Z"], "day", 0).sum == 3600)
 local january = timestamps["2027-01-01T05:30:00Z"]
 assert(model.summary(data, january, "month", 0).sum == 0)
 assert(model.summary(data, january, "month", -1).sum == 12600)
-assert(model.summary(data, january, "day", -1).totals["task:today"] == 3600)
+assert(model.summary(data, january, "day", -1).totals["today"] == 3600)
 assert(model.summary(model.read({}), january, "week", 0).sum == 0)
 
 -- Exercise the block callbacks using a changing export and a fake clock.
 local block, rows, midnight, stopped
 local function interval(id, name)
-	return { id = id, start = "20261221T043000Z", ["end"] = "20261221T060000Z", tags = { name } }
+	return { id = id, started = timestamps["2026-12-21T04:30:00Z"], stopped = timestamps["2026-12-21T06:00:00Z"], task = name }
 end
-rows = { interval(2, "task:Study notes"), interval(1, "task:Study") }
-assert(not pcall(model.read, { interval(1, "Study") }))
-assert(model.read({ interval(1, "task:a, b") }).tasks[1].name == "a, b")
+rows = { interval(2, "Study notes"), interval(1, "Study") }
+assert(model.read({ interval(1, "a, b") }).tasks[1].name == "a, b")
 package.loaded.time_data = model
-package.loaded.time_config = { timew = "timew" }
+package.loaded.time_config = { tracker = "tracker" }
 rex.block_type = function(spec) block = spec end
 rex.exec = function(argv)
 	assert(argv[2] == "export")
@@ -112,14 +111,18 @@ b.cache.summary = {}
 midnight(b)
 assert(not b.cache.summary)
 press("j")
-assert(b.state.taskKey == "task:Study notes")
+assert(b.state.taskKey == "Study notes")
 b.cache = {}
 block.create(b)
 assert(b.cache.selected == 2)
-for _, view in ipairs({ "month", "week", "day" }) do
+local reports = { "month", "week", "day" }
+for _, view in ipairs(reports) do
 	b.state.offset = -1
 	block.methods[view].run(b)
 	assert(b.state.view == view and b.state.offset == 0 and not b.cache.summary)
+	for _, report in ipairs(reports) do
+		assert(block.methods[report].checked(b) == (report == view))
+	end
 end
 local toggles = 0
 package.loaded.quick_terminal = function()
@@ -133,7 +136,7 @@ assert(toggles == 2)
 package.loaded.quick_terminal = function() return nil, "offline" end
 press("q")
 assert(b.cache.error == "offline")
-rows = { interval(3, "task:Study notes"), interval(2, "task:Study"), { id = 1, start = "20270101T043000Z", tags = { "task:Other" } } }
+rows = { interval(3, "Study notes"), interval(2, "Study"), { id = 1, started = timestamps["2027-01-01T04:30:00Z"], task = "Other" } }
 block.on.focus(b, { focused = true })
 assert(b.cache.selected == 3 and b.cache.timer)
 block.on.focus(b, { focused = false })
@@ -143,13 +146,13 @@ block.on.focus(b, { focused = true })
 assert(b.cache.timer)
 press("3")
 assert(b.state.view == "month")
-rows = { interval(1, "task:New") }
+rows = { interval(1, "New") }
 block.on.focus(b, { focused = true })
-assert(stopped and not b.cache.timer and b.cache.selected == 1 and b.state.taskKey == "task:New")
+assert(stopped and not b.cache.timer and b.cache.selected == 1 and b.state.taskKey == "New")
 local commands = {}
 rex.exec = function(argv)
 	table.insert(commands, table.concat(argv, " "))
-	if argv[2] == "stop" then rows = {} end
+	if argv[3] == "stop" and argv[4] == tostring(rows[1].id) then rows = {} end
 	return { ok = true, stdout = "fixture" }
 end
 local answer
@@ -163,20 +166,57 @@ press("n")
 assert(#commands == 0)
 answer = "  Research 2s  "
 press("n")
-assert(table.concat(commands, ";") == "timew start task:Research 2s;timew export")
+assert(table.concat(commands, ";") == "tracker --export start Research 2s")
 commands = {}
 press("enter")
-assert(table.concat(commands, ";") == "timew start task:New;timew export")
+assert(table.concat(commands, ";") == "tracker --export start New")
 commands = {}
-rows = { { id = 1, start = "20270101T043000Z", tags = { "task:original" } } }
+rows = { { id = 1, started = timestamps["2027-01-01T04:30:00Z"], task = "original" } }
 block.on.focus(b, { focused = true })
 press("enter")
-rows[1].tags = { "task:other" }
+rows[1].id, rows[1].task = 2, "other"
 press("s")
 assert(b.cache.data.active.task.name == "other")
 press("s")
 assert(table.concat(commands, ";") ==
-	"timew export;timew export @1;timew export;timew export @1;timew stop;timew export")
+	"tracker export;tracker --export stop 1;tracker --export stop 2")
+
+-- Two isolated clicks on the same row must not start a task.
+rows = { interval(1, "Later") }
+press("r")
+block.draw(b, frame)
+function b.cache.periods:at() return nil end
+local click = { kind = "press", button = "left", y = next(b.cache.rows) }
+local realClock, now = os.clock, 0
+os.clock = function() return now end
+commands = {}
+block.on.mouse(b, click)
+now = 2
+block.on.mouse(b, click)
+assert(#commands == 0)
+now = 2.2
+block.on.mouse(b, click)
+assert(table.concat(commands, ";") == "tracker --export start Later")
+os.clock = realClock
+
+-- A committed stop followed by a failed read must retire the old snapshot.
+rows = { { id = 3, started = january, task = "Running" } }
+press("r")
+stopped = false
+local exec = rex.exec
+rex.exec = function(argv)
+	exec(argv)
+	return { ok = false, stderr = "busy" }
+end
+press("s")
+assert(stopped and not b.cache.timer and not b.cache.data and b.cache.error:find("busy"))
+local n = #commands
+press("enter")
+press("n")
+assert(#commands == n)
+rex.exec = exec
+press("r")
+assert(b.cache.data and not b.cache.data.active and not b.cache.error)
 os.time = realTime
 
 -- Bootstrap only when the named session is absent, waiting for Rex to create it.

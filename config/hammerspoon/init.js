@@ -1,3 +1,5 @@
+hs.ipc.start();
+
 const apps = {
   t: "com.superlogical.rex",
   b: "com.apple.Safari",
@@ -48,10 +50,15 @@ function waitUntil(check, ready, timeout, interval, onTimeout) {
   tick();
 }
 
-function withTargets(ids, ready) {
+function cancelLayout() {
   pendingTimer?.stop();
   pendingTimer = undefined;
-  const current = ++request;
+  request++;
+}
+
+function withTargets(ids, ready) {
+  cancelLayout();
+  const current = request;
   const targets = ids.map(resolveTarget);
   if (targets.every(Boolean)) {
     ready(targets);
@@ -118,11 +125,16 @@ hs.onShutdown = () => {
   flushLog();
 };
 
-const openTimewarrior = require("./dashboard.js")(hs, apps.t);
+const dashboard = require("./dashboard.js")(hs, apps.t);
+
+function openTracker(view) {
+  cancelLayout();
+  return dashboard(view);
+}
 
 function hideOthers(ids) {
   // Parking only moves the standard window, not the floating panel.
-  openTimewarrior("dismiss");
+  dashboard("dismiss");
   for (const app of hs.application.runningApplications()) {
     if (app.kind === "standard" && app.bundleID && !ids.includes(app.bundleID) && !app.isHidden) {
       if (app.bundleID === apps.t && parkRex(app)) continue;
@@ -182,7 +194,7 @@ function bind(key, action) {
     return action();
   });
 }
-bind("w", () => openTimewarrior());
+bind("w", () => openTracker());
 for (const [key, id] of Object.entries(apps)) {
   bind(key, () => arrange([id]));
 }
@@ -193,4 +205,4 @@ if (!hs.hotkey.bind([], "f19", () => { hyper.enter(); trace("F19 down"); }, () =
   warn("could not bind F19");
 }
 
-require("./timewarrior.js")(openTimewarrior);
+require("./tracker.js")(openTracker);

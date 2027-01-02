@@ -53,23 +53,33 @@ in
         find . -name '*.nix' -exec nixfmt --check {} +
         stylua --check config/nvim
       '';
-  timewarrior =
-    check "timewarrior-tests"
+  tracker =
+    check "tracker-tests"
       [
         ../config/hammerspoon
         ../config/rex
         ./time_data.lua
-        ./timewarrior.test.js
+        ./tracker.test.js
+        ./tracker_test.py
+        ../config/tracker
       ]
-      [ pkgs.nodejs pkgs.lua5_1 pkgs.timewarrior ]
+      [
+        pkgs.nodejs
+        pkgs.lua5_1
+        pkgs.python3
+        (import ../modules/tracker.nix { inherit pkgs; })
+      ]
       ''
         export XDG_CONFIG_HOME="$HOME/.config" XDG_DATA_HOME="$HOME/.local/share"
         run() { "$@"; }
         ${builtins.replaceStrings [ homeConfig.home.homeDirectory ] [ "$HOME" ]
-          homeConfig.home.activation.timewarriorData.data
+          homeConfig.home.activation.trackerData.data
         }
+        test -d "$XDG_DATA_HOME/tracker"
+        test "$(stat -c %a "$XDG_DATA_HOME/tracker")" = 700
         node --check config/hammerspoon/init.js
-        TEST_TIMEW_HOME="$HOME" node --test tests/timewarrior.test.js
+        python3 -B tests/tracker_test.py
+        node --test tests/tracker.test.js
         TZ=:${pkgs.tzdata}/share/zoneinfo/America/Toronto lua tests/time_data.lua
       '';
 

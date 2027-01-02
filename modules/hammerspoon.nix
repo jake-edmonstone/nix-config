@@ -3,7 +3,6 @@
   config,
   lib,
   osConfig,
-  pkgs,
   ...
 }:
 
@@ -17,7 +16,7 @@
         "Hammerspoon2/init.js"
         "Hammerspoon2/dashboard.js"
         "Hammerspoon2/hyper-log.js"
-        "Hammerspoon2/timewarrior.js"
+        "Hammerspoon2/tracker.js"
       ]
       (name: {
         source = config.lib.file.mkOutOfStoreSymlink "${repoRoot}/config/hammerspoon/${baseNameOf name}";
@@ -25,6 +24,7 @@
     // {
       "Hammerspoon2/rex".source =
         config.lib.file.mkOutOfStoreSymlink "${osConfig.homebrew.prefix}/bin/rex";
-      "Hammerspoon2/timew".source = lib.getExe' pkgs.timewarrior "timew";
+      "Hammerspoon2/tracker-dir.js".text =
+        "module.exports = ${builtins.toJSON "${config.xdg.dataHome}/tracker"};";
     };
 }

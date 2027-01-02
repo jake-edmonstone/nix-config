@@ -295,7 +295,7 @@ but still exposes it on an empty desktop.
 ## Rex standalone floating blocks
 
 **Status:** Hyper-W uses [Quick Terminal](https://www.superlogical.com/rex/docs/reference/mac-settings#quick-terminal-window)
-as a dedicated Timewarrior panel. A floating layer inside a tab cannot appear
+as a dedicated Tracker panel. A floating layer inside a tab cannot appear
 over other apps on its own. Detaching a tab previously moved the wrong tab.
 
 - Check the [Mac actions](https://www.superlogical.com/rex/docs/reference/mac-actions)
@@ -336,8 +336,8 @@ for breaking changes, deprecations and new helpers. Last tested:
 - Compare `config/rex/{dashboard,quick_terminal,tracker,time_data}.lua`
   with current block lifecycle, input, rendering, timer and process APIs.
   Prefer native helpers where they simplify the code without changing behavior.
-- Run `nix build --no-link .#checks.aarch64-darwin.timewarrior`. On an isolated Rex
-  server with a temporary Timewarrior database, verify opening, creating,
+- Run `nix build --no-link .#checks.aarch64-darwin.tracker`. On an isolated Rex
+  server with a temporary Tracker database, verify opening, creating,
   switching and stopping tasks, refreshing reports, resizing and closing.
 - Record the version, date and findings here. Keep this entry while we
   maintain a custom block, even when no changes are needed.

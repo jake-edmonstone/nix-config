@@ -1,4 +1,9 @@
-{ pkgs, lib, ... }:
+{
+  pkgs,
+  lib,
+  config,
+  ...
+}:
 
 let
   theme = import ../theme.nix;
@@ -43,7 +48,12 @@ in
     // {
       "rex/time_config.lua".text = ''
         return {
-          timew = "${lib.getExe' pkgs.timewarrior "timew"}",
+          tracker = "${
+            lib.getExe' (import ./tracker.nix {
+              inherit pkgs;
+              inherit (config.xdg) dataHome;
+            }) "tracker"
+          }",
           purple = "${theme.palette.purple}",
           green = "${theme.palette.green}",
           comment = "${theme.palette.comment}",

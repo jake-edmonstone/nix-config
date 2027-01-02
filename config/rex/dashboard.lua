@@ -25,9 +25,9 @@ if rex.args.dismiss then
 	assert(toggle())
 	return
 end
-local flavor = "local.timewarrior.dashboard"
+local flavor = "local.tracker.dashboard"
 local view = rex.args.view
-assert(not view or view == "day" or view == "week" or view == "month", "Unknown Timewarrior report")
+assert(not view or view == "day" or view == "week" or view == "month", "Unknown tracker report")
 
 local dashboard
 for _, layer in ipairs(window.layers) do
@@ -45,6 +45,6 @@ if not dashboard then
 else
 	assert(rex.session.focus_block({ block_id = dashboard }))
 	if view then
-		assert(rex.block.call("local.timewarrior", view, { block_id = dashboard }))
+		assert(rex.block.call("local.tracker", view, { block_id = dashboard }))
 	end
 end

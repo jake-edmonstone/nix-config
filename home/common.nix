@@ -46,14 +46,13 @@ in
       imagemagick
       ghostscript
       poppler-utils # provides pdftotext
-      timewarrior
+      (import ../modules/tracker.nix { inherit pkgs; })
     ];
 
     file.".clang-format".source = ../config/clang/clang-format;
 
-    # Both Rex and Hammerspoon run timew without a terminal for first-run prompts.
-    activation.timewarriorData = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-      run mkdir -p "${config.xdg.configHome}/timewarrior" "${config.xdg.dataHome}/timewarrior/data"
+    activation.trackerData = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+      run mkdir -p -m 700 "${config.xdg.dataHome}/tracker"
     '';
 
     # ~/.hushlogin must be a real empty file rather than a store symlink so

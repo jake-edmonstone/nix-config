@@ -23,7 +23,7 @@ Hyper-T focuses Rex. Hyper-N tiles Rex and Helium 60/40. Cmd-L switches to
 the last different session in pane-focus history. Other terminal shortcuts
 use [Rex defaults](https://www.superlogical.com/rex/docs/reference/mac-actions).
 
-## Timewarrior
+## Tracker
 
 Hyper-W toggles the dashboard in Quick Terminal over any app. While tracking,
 click the menu bar timer to open a specific period.
@@ -44,10 +44,16 @@ windows, Hammerspoon uses normal app hiding instead.
 - The dashboard refreshes on focus. Press `r` for external edits while focused,
   or `q` or Escape to hide without stopping the timer.
 
-Create tasks through the dashboard. Each interval has exactly one
-`task:NAME` tag so names like “today” aren't interpreted as dates.
-Starting an existing task does not copy notes. Reports
-credit the entire interval to its local start date; weeks begin Monday.
+Use the dashboard or `tracker start NAME`, `tracker stop [ID]`, `tracker current`,
+`tracker export`. Output is JSON; timestamps are Unix seconds.
+Log missed work with `tracker add "Study" 09:00 10:30` (today, local time)
+or `tracker add "Study" "2026-12-30 09:00" 10:30`. The end defaults to the
+start date. Specify both dates for overnight work. Overlapping, future and
+ambiguous or nonexistent local times are rejected. Running timers are unchanged.
+Use `tracker --export start NAME` or `tracker --export stop [ID]` to return
+the full history after the operation, including when the timer didn't change.
+Reports credit the entire interval to its local start date; weeks begin Monday.
+Back up `~/.local/share/tracker/tracker.sqlite3` while idle.
 
 ## Restart and Reboot
 
