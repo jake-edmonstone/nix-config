@@ -115,6 +115,8 @@ def trial(base, suite, file, n, cold, binary=None, profile=False, probe=None, de
                NVIM_LOG_FILE=str(base / "nvim.log"), TERM="xterm-256color",
                GIT_TERMINAL_PROMPT="0", GIT_ALLOW_PROTOCOL="file")
     cmd = [binary or "nvim"]
+    if suite == "picker":
+        env["BENCH_PICKER"], file = file, ""
     if probe:
         env.update(BENCH_PROBE=probe, BENCH_DELAY=str(delay))
     if profile:
@@ -265,7 +267,7 @@ def report(data, previous):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--suite", choices=(*SUITES, "stress", "reuse", "writing", "styles", "scale", "brackets", "bars", "churn"))
+    p.add_argument("--suite", choices=(*SUITES, "stress", "reuse", "writing", "styles", "scale", "brackets", "bars", "churn", "picker"))
     p.add_argument("--quick", action="store_true")
     p.add_argument("--cold", action="store_true",
                    help="run startup with a fresh XDG cache per launch (OS disk cache is unchanged)")
@@ -288,7 +290,7 @@ def main():
         p.error("each mode can only be specified once")
     if args.seed is None:
         args.seed = random.getrandbits(32)
-    if args.suite in ("stress", "reuse", "writing", "scale", "bars", "churn") and not (args.against or args.binary or args.pre_cmd):
+    if args.suite in ("stress", "reuse", "writing", "scale", "bars", "churn", "picker") and not (args.against or args.binary or args.pre_cmd):
         args.modes = args.modes or ["nvim"]
     ab = args.against or args.binary or args.pre_cmd
     writing = ("paper.typ", "program.cpp")
@@ -342,6 +344,8 @@ def main():
     round_id = 0
     for suite in ([args.suite] if args.suite else SUITES):
         files = (FILES[:5] if args.quick else FILES) if suite == "startup" else ("main.lua",)
+        if suite == "picker":
+            files = ("lua", "cpp", "typst", "mixed")
         if suite == "stress":
             files = ("main.cpp", "main.lua", "main.typ", "main.md")
         if suite == "reuse":

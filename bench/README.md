@@ -77,6 +77,27 @@ Use the same power mode and compare profiled runs only with other
 - `language`: Lua LSP readiness, completion, diagnostics and formatting.
 - `custom`: prompts, mini.clue, Typst commands, Markdown and mocked Rex snapshots.
 
+### MiniPick filtering
+
+```sh
+NVIM_LOG_FILE=/tmp/nvim-picker.log python3 -B bench/nvim/run.py --suite picker --against 9679d69 --runs 50 --seed 387
+```
+
+Each Lua, C++, Typst or mixed trial starts an empty editor with 400 synthetic
+grep results. The initial screen has no grammar. Times run from replacing
+the query through MiniPick matching, rendering and Neovim redraw, excluding
+ripgrep, keyboard delivery and terminal paint.
+
+- `cold`: first exposure to the target languages in this process, not cold disk
+  caches. The old guard intentionally skips syntax here. First highlight query
+  lookups are timed inside this measurement, not added to it.
+- `warm`: fresh snippets after priming the highlight queries on both revisions.
+- `cached`: refine the query without changing the visible snippets.
+- `plain`: MiniPick's default renderer with icons on a different batch of rows.
+
+The suite checks syntax extmarks and reports median/p95 across launches.
+Use `--binary` alongside `--against` to test a specific candidate build.
+
 ### Interactive startup in Rex
 
 Run with a local Rex server already running, Python 3.11+, Git and macOS
