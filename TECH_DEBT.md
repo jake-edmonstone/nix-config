@@ -66,8 +66,8 @@ Remove the module when upstream closes the timing gap or provides a supported ca
 
 ## Neovim scrolling on wrapped lines
 
-**Status:** Keep `scrolloff=4` and the current `j`/`k` mappings. As of 2026-12-24,
-[upstream help](https://github.com/neovim/neovim/blob/master/runtime/doc/options.txt#L5681)
+**Status:** Keep `scrolloff=4` and the current `j`/`k` mappings. As of 2027-01-01,
+[upstream help](https://github.com/neovim/neovim/blob/master/runtime/doc/options.txt#L5641)
 still notes incomplete `smoothscroll` support for `gj` and `gk`. Holding either
 key in wrapped Typst prose can move the viewport several rows at once.
 Pre-scrolling with Ctrl-E/Ctrl-Y reduced jumps but changed cursor movement:
@@ -97,12 +97,10 @@ mentions a possible `mini.extra` integration, not a release commitment.
 
 ## Typst docs MCP protocol stability
 
-**Status:** As of 2026-12-24,
-[upstream main](https://github.com/openai/codex/blob/main/codex-rs/features/src/lib.rs)
-still marks `mcp_2026_07_28` as under development and off by default.
-Enabling it triggers a startup warning. The unpatched server's `typst_docs`
-tool returned the official [Heading reference](https://typst.app/docs/reference/model/heading/)
-with Codex 0.179.0 on 2026-12-22.
+**Status:** On 2027-01-01, `codex features list` in Codex 0.180.0 still
+reported `mcp_2026_07_28` as enabled and under development. The opt-in
+triggers a startup warning. The unpatched server's `typst_docs` tool returned
+the official [Heading reference](https://typst.app/docs/reference/model/heading/).
 
 - `modules/codex.nix` enables `features.mcp_2026_07_28` and sets
   `CODEX_MCP_PROTOCOL_VERSION=2026-07-28` on the Typst server entry. See the
@@ -316,27 +314,20 @@ over other apps on its own. Detaching a tab previously moved the wrong tab.
 **Ongoing:** At each tech debt review and Rex Server upgrade, check the
 latest upstream changelog and [API reference](https://www.superlogical.com/rex/docs/reference/api)
 for breaking changes, deprecations and new helpers. Last tested:
-`1.1.0-preview.4` on 2026-12-24.
+`1.1.0-preview.5` on 2027-01-01 with an isolated server and temporary database.
 
-- Keep manual key dispatch and the inline task field for now. On preview.4,
-  method `keys` intercepted a typed `2` in our `rex.tui.field` and switched
-  reports. Tested together, native `keys` and `self:input` worked: `2` switched
-  reports outside the prompt, Enter submitted `2x` literally, and Escape
-  cancelled. However, `self:input` joined pasted lines without spaces and
-  blocked an external report call
-  past Hammerspoon's five-second timeout. Retest whether a menu selection
-  can cancel a draft immediately and a multiline paste preserves word breaks.
-- Estimated savings are only 10–15 lines in the roughly 270-line tracker,
-  possibly fewer once mouse support is accounted for. Reconsider migration
-  if native methods simplify both keyboard and mouse handling.
-- Two runs per variant on an isolated server showed similar report-switch
-  medians (30–31 ms including CLI send and capture). No clear speed reason
-  to migrate. Drawing improvements apply without config changes.
+- Native method keys, `?` help and generated `frame:hints()` replace manual
+  keyboard dispatch and the clickable footer. Keep custom clickable period
+  totals and task rows. Check narrow widths and remapped keys after upgrades.
+- Native `self:input` replaces the inline field. Verified task creation, stop,
+  literal `2x` and Escape in the in-pane fallback. It joins pasted lines without
+  spaces and can block external report calls past five seconds. Test the Mac
+  client dialog separately. `self:pick` does not replace the task breakdown.
 - `rex.exec` can now yield inside `pcall`, but nonzero exits still return
   `ok = false` and missing executables return `nil, err`. Keep checking both;
   use `pcall` for parsing the export.
 
-- Confirmed `on.paste`, stoppable `self:every` timers, persisted selection,
+- Confirmed stoppable `self:every` timers, persisted selection,
   and clickable `frame:hints` via `:at(x, y)`. Revisit `frame:list` when it
   can render right-aligned durations alongside clipped task names. Compare
   [Rex Board](https://github.com/fzdwx/rex-board/blob/5553662855df8657b6172f185d3759d85173e818/plugin/rex-board.lua#L81)
