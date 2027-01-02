@@ -19,19 +19,14 @@ module.exports = function setupTimewarrior(openTimewarrior) {
       /^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z$/, "$1-$2-$3T$4:$5:$6Z"
     ));
     if (!Number.isFinite(start)) throw new Error("Invalid Timewarrior start");
-    const tags = interval.tags ?? [];
-    const task = tags.map(tag => {
-      const name = tags.length === 1 ? tag.replace(/^task:/, "") : tag;
-      return /[",]/.test(name) ? JSON.stringify(name) : name;
-    }).join(", ") || "Untagged";
+    const task = interval.tags[0].replace(/^task:/, "");
     const chars = Array.from(task);
     const label = chars.length > 24 ? chars.slice(0, 23).join("") + "…" : task;
     function tick() {
       const ms = Math.max(0, Date.now() - start);
-      const minutes = Math.floor(ms / 60000);
-      const hours = Math.floor(minutes / 60);
-      const elapsed = [hours && `${hours}h`, (!hours || minutes % 60) && `${minutes % 60}m`]
-        .filter(Boolean).join(" ");
+      const hours = Math.floor(ms / 3600000);
+      const minutes = Math.floor(ms / 60000) % 60;
+      const elapsed = !hours ? `${minutes}m` : minutes ? `${hours}h ${minutes}m` : `${hours}h`;
       item.title = `${label}  ${elapsed}`;
       item.setTooltip(`${task}  ${elapsed}`);
       item.show();

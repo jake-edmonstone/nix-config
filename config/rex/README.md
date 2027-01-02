@@ -40,14 +40,13 @@ windows, Hammerspoon uses normal app hiding instead.
 - Click Today, Week or Month or press `1`/`2`/`3`. `h`/`l`: previous or next period.
 - Purple bars show each task's share of the selected period's tracked time.
   Below 56 columns, task rows show only names and durations.
-- Click any footer action to run it.
+- Press `?` for all shortcuts. The footer shows keyboard hints only.
 - The dashboard refreshes on focus. Press `r` for external edits while focused,
   or `q` or Escape to hide without stopping the timer.
 
-The dashboard groups Timewarrior intervals by tags. New names use a
-`task:` prefix so names like “today” aren't interpreted as dates. Starting
-these tasks does not copy notes. Legacy tags use `timew continue`, which
-also copies the previous interval's annotation. Reports
+Create tasks through the dashboard. Each interval has exactly one
+`task:NAME` tag so names like “today” aren't interpreted as dates.
+Starting an existing task does not copy notes. Reports
 credit the entire interval to its local start date; weeks begin Monday.
 
 ## Restart and Reboot

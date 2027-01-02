@@ -9,23 +9,17 @@ end
 
 function M.read(rows)
 	local data = { tasks = {}, byKey = {}, days = {} }
-	-- Export is chronological. The first occurrence in reverse is the latest ID.
+	-- Reverse chronological order puts the most recently used tasks first.
 	for i = #rows, 1, -1 do
 		local row = rows[i]
 		local start = timestamp(row.start)
 		local date = os.date("%Y-%m-%d", start)
 		local tags = row.tags or {}
-		local key = table.concat(tags, "\0")
+		assert(#tags == 1 and tags[1]:match("^task:.+"), "Expected one dashboard task per interval")
+		local key = tags[1]
 		local task = data.byKey[key]
 		if not task then
-			local tag = #tags == 1 and tags[1]:match("^task:.+") or nil
-			local labels = {}
-			for j, value in ipairs(tags) do
-				local label = tag and tag:sub(6) or value
-				labels[j] = label:find('[",]') and string.format("%q", label) or label
-			end
-			local name = #tags > 0 and table.concat(labels, ", ") or "Untagged"
-			task = { name = name, tag = tag, id = row.id, key = key, index = #data.tasks + 1 }
+			task = { name = key:sub(6), key = key, index = #data.tasks + 1 }
 			data.byKey[key] = task
 			data.tasks[task.index] = task
 		end
@@ -36,22 +30,6 @@ function M.read(rows)
 		else
 			data.active = { start = start, task = task, date = date }
 		end
-	end
-	local names = {}
-	for _, task in ipairs(data.tasks) do
-		if task.key == "" and (data.byKey.Untagged or data.byKey["task:Untagged"]) then
-			task.name = "Untagged (no tags)"
-		elseif not task.tag and data.byKey["task:" .. task.key] then
-			task.name = task.name .. " (tag)"
-		end
-		-- A literal name can itself contain a generated suffix.
-		local base = task.name
-		local n = names[base] or 0
-		while names[task.name] do
-			n = n + 1
-			task.name = base .. " (" .. n .. ")"
-		end
-		names[base], names[task.name] = math.max(n, 1), 1
 	end
 	return data
 end

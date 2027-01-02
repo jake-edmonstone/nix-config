@@ -290,8 +290,8 @@ test("Timewarrior follows data changes and wake without polling", async (t) => {
   change();
   await tick(0.2, () => Promise.reject(new Error("busy")));
   assert(item.visible);
-  await tick(2, [{ start, tags: ["task:Writing", "subtask:A"] }]);
-  assert.equal(item.title, "task:Writing, subtask:A  26h 13m");
+  await tick(2, [{ start, tags: ["task:Writing:A"] }]);
+  assert.equal(item.title, "Writing:A  26h 13m");
 
   let finish;
   change();
@@ -311,7 +311,7 @@ test("Timewarrior follows data changes and wake without polling", async (t) => {
   for (const flag of ["mustScanSubDirs", "userDropped", "kernelDropped", "rootChanged"]) {
     change(flag);
     await tick(0.2, [{ start, tags: ["task:a, b"] }]);
-    assert(item.title.startsWith('"a, b"  '));
+    assert(item.title.startsWith("a, b  "));
   }
   assert(watching && starts === 2);
   change();
@@ -321,7 +321,7 @@ test("Timewarrior follows data changes and wake without polling", async (t) => {
   assert(item.visible);
   await tick(4, failure);
   assert(!item.visible && timers.size === 1);
-  await tick(8, [{ start, tags: ["a", "b"] }]);
+  await tick(8, [{ start, tags: ["task:a, b"] }]);
   assert(item.visible && item.title.startsWith("a, b  "));
 });
 
@@ -338,17 +338,17 @@ function checkTimewarrior(home) {
   const empty = run("export", "@1");
   assert.equal(empty.status, 255);
   timew("start", "2025-01-15T10:00:00", "task:today");
-  timew("start", "2025-01-15T11:00:00", "legacy", "notes");
+  timew("start", "2025-01-15T11:00:00", "task:Study notes");
   timew("stop", "2025-01-15T12:00:00");
   const [first, second] = JSON.parse(timew("export"));
   assert.deepEqual(first.tags, ["task:today"]);
   assert.equal(first.end, second.start);
   assert.equal(second.end, "20250115T120000Z");
   timew("annotate", "@1", "example");
-  timew("continue", "@1");
+  timew("start", second.tags[0]);
   const [active] = JSON.parse(timew("export", "@1"));
-  assert.deepEqual(active.tags, ["legacy", "notes"]);
-  assert.equal(active.annotation, "example");
+  assert.deepEqual(active.tags, ["task:Study notes"]);
+  assert.equal(active.annotation, undefined);
   assert(!active.end);
   return { exitCode: empty.status, stderr: empty.stderr };
 }

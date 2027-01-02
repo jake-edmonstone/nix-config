@@ -13,7 +13,7 @@ local function timew(self, ...)
 end
 
 -- Recompute elapsed time from the cached intervals, not a timew export per second.
-local function tick(self)
+local function redrawReport(self)
 	self.cache.summary = nil
 	self:redraw()
 end
@@ -24,7 +24,7 @@ local function midnight(self)
 	local d = os.date("*t", now)
 	local tomorrow = os.time({ year = d.year, month = d.month, day = d.day + 1, hour = 0 })
 	self:after(tomorrow - now, function(block)
-		tick(block)
+		redrawReport(block)
 		midnight(block)
 	end)
 end
@@ -53,8 +53,8 @@ local function refresh(self)
 	local cache = self.cache
 	cache.error = nil
 	local data = read(self)
-	if not data then return false end
-	cache.data, cache.summary, cache.click = data, nil, nil
+	if not data then return end
+	cache.data, cache.click = data, nil
 	cache.nameWidth = 0
 	for _, task in ipairs(data.tasks) do
 		local marker = data.active and data.active.task == task and 2 or 0
@@ -64,9 +64,9 @@ local function refresh(self)
 	if not data.active then
 		stopTick(cache)
 	elseif not cache.timer then
-		cache.timer = self:every(1, tick)
+		cache.timer = self:every(1, redrawReport)
 	end
-	return true
+	redrawReport(self)
 end
 
 local function summary(self)
@@ -80,7 +80,6 @@ end
 local function change(self, command, arg)
 	local output = timew(self, command, arg)
 	if not output then return end
-	self.cache.field = nil
 	self.state.taskKey, self.state.offset = nil, 0
 	refresh(self)
 end
@@ -88,90 +87,97 @@ end
 local views = { "day", "week", "month" }
 local function selectReport(self, view)
 	self.state.view, self.state.offset = view, 0
-	self.cache.summary, self.cache.field, self.cache.click = nil, nil, nil
-	self:redraw()
+	redrawReport(self)
 end
 
-local function key(self, event)
-	local k, state, cache = event.key, self.state, self.cache
-	cache.click = nil
-	if cache.field then
-		if k == "esc" then
-			cache.field, cache.error = nil, nil
-		elseif k == "enter" then
-			local name = cache.field.text:match("^%s*(.-)%s*$")
-			-- Prefix names so Timewarrior never parses them as dates or filters.
-			if name ~= "" then change(self, "start", "task:" .. name) end
-		else
-			cache.field:key(event)
-		end
-		return
-	end
-	if k == "q" or k == "esc" then
-		if not self.options.quick then return self:close() end
-		local hidden, err = require("quick_terminal")()
-		if not hidden then cache.error = tostring(err or "Could not hide Quick Terminal") end
-		return
-	end
-	if k == "r" then return refresh(self) end
-	if not cache.data then return end
-	local tasks = cache.data.tasks
-	local view = views[tonumber(k)]
-	if view then
-		selectReport(self, view)
-	elseif k == "h" or k == "l" then
-		state.offset = math.min(0, state.offset + (k == "h" and -1 or 1))
-		cache.summary = nil
-	elseif k == "j" or k == "k" or k == "down" or k == "up" then
-		local delta = (k == "j" or k == "down") and 1 or -1
-		selectTask(self, tasks[math.max(1, math.min(#tasks, cache.selected + delta))])
-	elseif k == "n" then
-		cache.field = rex.tui.field({})
-	elseif k == "s" then
-		-- Only stop the interval shown, even if another client switched tasks.
-		local before = cache.data.active
-		if not before then return refresh(self) end
-		local latest = read(self, "@1")
-		local active = latest and latest.active
-		if active and active.start == before.start and active.task.key == before.task.key then
-			change(self, "stop")
-		else
-			refresh(self)
-		end
-	elseif k == "enter" then
-		-- Timewarrior renumbers intervals on every write. Never reuse a stale ID.
-		local chosen = tasks[cache.selected]
-		if not refresh(self) then return end
-		local active = cache.data.active
-		if chosen then
-			local task = cache.data.byKey[chosen.key]
-			if task and not (active and active.task == task) then
-				-- Start dashboard tags fresh; continue preserves legacy tags that
-				-- Timewarrior might otherwise interpret as dates or filters.
-				if task.tag then change(self, "start", task.tag)
-				else change(self, "continue", "@" .. task.id) end
-			end
-		end
+local function newTask(self)
+	local name = self:input({ title = "New task" })
+	if not name then return end
+	name = name:match("^%s*(.-)%s*$")
+	-- Prefix names so Timewarrior never parses them as dates or filters.
+	if name ~= "" then change(self, "start", "task:" .. name) end
+end
+
+local function close(self)
+	if not self.options.quick then return self:close() end
+	local hidden, err = require("quick_terminal")()
+	if not hidden then self.cache.error = tostring(err or "Could not hide Quick Terminal") end
+end
+
+local function shift(self, delta)
+	self.state.offset = math.min(0, self.state.offset + delta)
+	redrawReport(self)
+end
+
+local function move(self, delta)
+	local tasks = self.cache.data.tasks
+	selectTask(self, tasks[math.max(1, math.min(#tasks, self.cache.selected + delta))])
+end
+
+local function stop(self)
+	local cache = self.cache
+	-- Only stop the interval shown, even if another client switched tasks.
+	local before = cache.data.active
+	if not before then return refresh(self) end
+	local latest = read(self, "@1")
+	local active = latest and latest.active
+	if active and active.start == before.start and active.task.key == before.task.key then
+		change(self, "stop")
+	else
+		refresh(self)
 	end
 end
+
+local function start(self)
+	local data = self.cache.data
+	local task = data.tasks[self.cache.selected]
+	if task and not (data.active and data.active.task == task) then change(self, "start", task.key) end
+end
+
+local methods = {}
+local function action(name, title, keys, run, hint)
+	methods[name] = {
+		title = title, keys = keys, hint = hint,
+		run = function(self)
+			self.cache.click = nil
+			if self.cache.data or run == refresh or run == close then run(self) end
+			return {}
+		end,
+	}
+end
+
+for i, view in ipairs(views) do
+	action(view, "Show " .. view, { tostring(i) }, function(self) selectReport(self, view) end)
+end
+action("new_task", "New task", { "n" }, newTask, "new")
+action("start_task", "Start selected task", { "enter" }, start, "start")
+action("stop_task", "Stop tracking", { "s" }, stop, "stop")
+action("previous_period", "Previous period", { "h" }, function(self) shift(self, -1) end, "prev")
+action("next_period", "Next period", { "l" }, function(self) shift(self, 1) end, "next")
+action("previous_task", "Previous task", { "k", "up" }, function(self) move(self, -1) end)
+action("next_task", "Next task", { "j", "down" }, function(self) move(self, 1) end)
+action("refresh", "Refresh", { "r" }, refresh, "refresh")
+action("dismiss", "Close dashboard", { "q", "esc" }, close, "close")
 
 local function mouse(self, event)
 	local cache = self.cache
-	if cache.field or not cache.data or not cache.footer then return end
+	if not cache.data or not cache.periods then return end
 	if event.kind == "wheel" and event.dy and event.dy ~= 0 then
-		return key(self, { key = event.dy > 0 and "j" or "k" })
+		cache.click = nil
+		return move(self, event.dy > 0 and 1 or -1)
 	end
 	if event.kind ~= "press" or event.button ~= "left" then return end
 	local previous = cache.click
 	cache.click = nil
-	local action = cache.footer:at(event.x, event.y) or cache.periods:at(event.x, event.y)
-	if action then return key(self, { key = action }) end
+	local period = cache.periods:at(event.x, event.y)
+	local view = views[tonumber(period)]
+	if view then return selectReport(self, view) end
 	local task = cache.rows[event.y]
 	if not task then return end
 	selectTask(self, task)
 	local now = os.clock()
 	if previous and previous.task == task and previous.y == event.y and now - previous.time <= 0.4 then
-		return key(self, { key = "enter" })
+		return start(self)
 	end
 	cache.click = { task = task, y = event.y, time = now }
 end
@@ -186,7 +192,7 @@ end
 
 local function draw(self, frame)
 	local cache = self.cache
-	cache.footer, cache.rows = nil, {}
+	cache.periods, cache.rows = nil, {}
 	if not cache.data then
 		frame:print(1, 1, warning(cache.error or "Loading..."))
 		return
@@ -252,30 +258,12 @@ local function draw(self, frame)
 	local _, footer = frame:cut_top(height - 2)
 	if cache.error then footer:print(1, 1, warning(cache.error)) end
 	local _, last = footer:cut_top(1)
-	if cache.field then
-		last:field(cache.field)
-	else
-		cache.footer = last:hints({
-			{ key = "n", label = "new" }, { key = "enter", label = "start" }, { key = "s", label = "stop" },
-			{ key = "h", label = "prev" }, { key = "l", label = "next" },
-			{ key = "r", label = "refresh" }, { key = "q", label = "close" },
-		})
-	end
-end
-
-local reports = {}
-for _, view in ipairs(views) do
-	reports[view] = {
-		run = function(self)
-			selectReport(self, view)
-			return {}
-		end,
-	}
+	last:hints()
 end
 
 rex.block_type({
 	name = "local.timewarrior.dashboard",
-	methods = reports,
+	methods = methods,
 	title = "Timewarrior",
 	create = function(self)
 		self.state.view = self.state.view or self.options.view or "week"
@@ -283,15 +271,10 @@ rex.block_type({
 		midnight(self)
 		refresh(self)
 	end,
-	key = key,
 	on = {
 		mouse = mouse,
 		focus = function(self, event)
 			if event.focused then refresh(self) else stopTick(self.cache) end
-		end,
-		paste = function(self, event)
-			local field = self.cache.field
-			if field then field:insert((event.text:gsub("[\r\n\t]+", " "))) end
 		end,
 	},
 	draw = draw,
